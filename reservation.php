@@ -113,7 +113,7 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
         <form method="POST" id="resvForm" class="resv-layout">
             <div class="glass-card resv-form">
                 <div class="resv-step">
-                    <h4><span class="n">1</span> Choose a date</h4>
+                    <h4><span class="n">1</span> Choose a date <button type="button" class="pick-date-btn" id="pickDateBtn"><i class="fa-regular fa-calendar"></i> Other date</button></h4>
                     <div class="date-strip">
                         <?php for ($i = 0; $i < 14; $i++):
                             $ts = strtotime("+$i day"); $val = date('Y-m-d', $ts); ?>
@@ -126,7 +126,20 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
                                 </span>
                             </label>
                         <?php endfor; ?>
+                        <?php $custom_sel = $sel_date > date('Y-m-d', strtotime('+13 day')); ?>
+                        <label class="choice custom-date">
+                            <input type="radio" name="reservation_date" id="customDateRadio" value="<?php echo $custom_sel ? htmlspecialchars($sel_date) : ''; ?>" <?php echo $custom_sel ? 'checked' : ''; ?>>
+                            <span class="date-chip" id="customDateChip">
+                                <?php if ($custom_sel): $cts = strtotime($sel_date); ?>
+                                    <span class="d"><?php echo date('D', $cts); ?></span><span class="n"><?php echo date('d', $cts); ?></span><span class="m"><?php echo date('M', $cts); ?></span>
+                                <?php else: ?>
+                                    <span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">Pick date</span>
+                                <?php endif; ?>
+                            </span>
+                        </label>
+                        <input type="date" id="customDateInput" class="sr-date" min="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d', strtotime("+$days_ahead day")); ?>" value="<?php echo $custom_sel ? htmlspecialchars($sel_date) : ''; ?>" aria-label="Pick any date" tabindex="-1">
                     </div>
+                    <div class="date-hint">Book up to <?php echo $days_ahead; ?> days ahead. Tap <b>Pick date</b> for later dates.</div>
                 </div>
 
                 <div class="resv-step">
@@ -250,6 +263,29 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
         document.getElementById('sGuests').textContent = g + (g === 1 ? ' guest' : ' guests');
         document.getElementById('sTable').textContent = tb ? 'Table ' + tb.dataset.num : 'Choose a table';
     }
+
+    // Custom date: open the calendar, then show the picked date in the chip
+    var cRadio = document.getElementById('customDateRadio'), cInput = document.getElementById('customDateInput'), cChip = document.getElementById('customDateChip');
+    function openPicker(e) {
+        if (e) e.preventDefault();
+        if (typeof cInput.showPicker === 'function') { try { cInput.showPicker(); return; } catch (err) {} }
+        cInput.focus(); cInput.click();
+    }
+    cChip.addEventListener('click', openPicker);
+    document.getElementById('pickDateBtn').addEventListener('click', openPicker);
+    cInput.addEventListener('change', function () {
+        var v = cInput.value;
+        if (!v || v < cInput.min || v > cInput.max) return;
+        var same = form.querySelector('input[name="reservation_date"][value="' + v + '"]:not(#customDateRadio)');
+        if (same) { same.checked = true; cRadio.value = ''; resetChip(); }
+        else {
+            var d = new Date(v + 'T00:00');
+            cRadio.value = v; cRadio.checked = true;
+            cChip.innerHTML = '<span class="d">' + d.toLocaleDateString('en-IN', { weekday: 'short' }) + '</span><span class="n">' + String(d.getDate()).padStart(2, '0') + '</span><span class="m">' + d.toLocaleDateString('en-IN', { month: 'short' }) + '</span>';
+        }
+        refreshAll();
+    });
+    function resetChip() { cChip.innerHTML = '<span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">Pick date</span>'; }
 
     function refreshAll() { refreshSlots(); refreshTables(); refreshSummary(); }
 

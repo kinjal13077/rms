@@ -5,177 +5,217 @@ require_once 'includes/session.php';
 $page_title = "Home";
 include 'includes/header.php';
 
-$result = $conn->query("SELECT * FROM menu_items WHERE availability='available' ORDER BY created_at DESC LIMIT 6");
-$categories = $conn->query("SELECT c.*, COUNT(mi.item_id) AS item_count FROM categories c LEFT JOIN menu_items mi ON mi.category_id = c.category_id GROUP BY c.category_id ORDER BY c.category_name");
-$total_dishes = $conn->query("SELECT COUNT(*) AS c FROM menu_items WHERE availability='available'")->fetch_assoc()['c'];
-$total_customers = $conn->query("SELECT COUNT(*) AS c FROM users WHERE role='customer'")->fetch_assoc()['c'];
-$total_orders = $conn->query("SELECT COUNT(*) AS c FROM orders")->fetch_assoc()['c'];
-$total_tables = $conn->query("SELECT COUNT(*) AS c FROM restaurant_tables")->fetch_assoc()['c'];
-
 $category_icons = [
     'Starters' => 'fa-pepper-hot', 'Main Course' => 'fa-drumstick-bite', 'Desserts' => 'fa-ice-cream',
     'Beverages' => 'fa-mug-hot', 'Soups' => 'fa-bowl-rice', 'Breads' => 'fa-bread-slice',
     'South Indian' => 'fa-utensils', 'Pizza & Pasta' => 'fa-pizza-slice',
 ];
 
-$reviews = $conn->query("SELECT rv.*, u.full_name FROM reviews rv JOIN users u ON rv.user_id = u.user_id ORDER BY rv.created_at DESC LIMIT 6");
+// Bestsellers by quantity ordered (falls back to newest when there are no orders yet)
+$bestsellers = $conn->query("SELECT mi.*, c.category_name, COALESCE(s.sold, 0) AS sold
+    FROM menu_items mi
+    JOIN categories c ON c.category_id = mi.category_id
+    LEFT JOIN (SELECT item_id, SUM(quantity) AS sold FROM order_items GROUP BY item_id) s ON s.item_id = mi.item_id
+    WHERE mi.availability = 'available'
+    ORDER BY sold DESC, mi.created_at DESC LIMIT 8")->fetch_all(MYSQLI_ASSOC);
+$hero_dishes = array_slice($bestsellers, 0, 3);
+
+// Categories with item count and a cover photo
+$categories = $conn->query("SELECT c.category_id, c.category_name, COUNT(mi.item_id) AS item_count,
+        (SELECT m2.image FROM menu_items m2 WHERE m2.category_id = c.category_id AND m2.availability = 'available' ORDER BY m2.item_id LIMIT 1) AS cover
+    FROM categories c LEFT JOIN menu_items mi ON mi.category_id = c.category_id AND mi.availability = 'available'
+    GROUP BY c.category_id ORDER BY c.category_name")->fetch_all(MYSQLI_ASSOC);
+
+$total_dishes = $conn->query("SELECT COUNT(*) AS c FROM menu_items WHERE availability='available'")->fetch_assoc()['c'];
+$total_customers = $conn->query("SELECT COUNT(*) AS c FROM users WHERE role='customer'")->fetch_assoc()['c'];
+$total_orders = $conn->query("SELECT COUNT(*) AS c FROM orders")->fetch_assoc()['c'];
+$total_tables = $conn->query("SELECT COUNT(*) AS c FROM restaurant_tables")->fetch_assoc()['c'];
+
+$reviews = $conn->query("SELECT rv.*, u.full_name FROM reviews rv JOIN users u ON rv.user_id = u.user_id ORDER BY rv.rating DESC, rv.created_at DESC LIMIT 6")->fetch_all(MYSQLI_ASSOC);
 $avg_rating = $conn->query("SELECT AVG(rating) AS avg_r, COUNT(*) AS c FROM reviews")->fetch_assoc();
-$display_rating = $avg_rating['c'] > 0 ? number_format($avg_rating['avg_r'], 1) : '4.8';
+$review_total = (int) $avg_rating['c'];
+$display_rating = $review_total > 0 ? number_format($avg_rating['avg_r'], 1) : '4.8';
+
+if (!$reviews) {
+    $reviews = [
+        ['full_name' => 'Rohan Mehta', 'rating' => 5, 'comment' => 'The butter chicken here is absolutely incredible. Fast delivery and the food arrives piping hot every time.', 'created_at' => null],
+        ['full_name' => 'Priya Sharma', 'rating' => 5, 'comment' => 'Booked a table for my anniversary dinner. The reservation was so smooth and the ambience was perfect.', 'created_at' => null],
+        ['full_name' => 'Aman Verma', 'rating' => 5, 'comment' => "Great variety on the menu, from South Indian to pizza. There's something for everyone in my family.", 'created_at' => null],
+    ];
+}
+
+function initials($name) {
+    $out = '';
+    foreach (preg_split('/\s+/', trim($name)) as $w) { if ($w !== '' && strlen($out) < 2) $out .= strtoupper($w[0]); }
+    return $out ?: 'G';
+}
 ?>
 
-<section class="hero">
-    <div class="hero-icons">
-        <i class="fa-solid fa-pepper-hot"></i>
-        <i class="fa-solid fa-mug-hot"></i>
-        <i class="fa-solid fa-pizza-slice"></i>
-        <i class="fa-solid fa-ice-cream"></i>
-        <i class="fa-solid fa-bowl-rice"></i>
-        <i class="fa-solid fa-drumstick-bite"></i>
-    </div>
-    <span class="hero-badge"><i class="fa-solid fa-star"></i> Rated <?php echo $display_rating; ?>/5 by our guests</span>
-    <h1>Welcome to <span>Tasty Bites</span> Restaurant</h1>
-    <p>Delicious food, cozy ambience, and online table reservation &mdash; all in one place.</p>
-    <a href="menu.php" class="btn"><i class="fa-solid fa-bowl-food"></i> View Menu</a>
-    <a href="reservation.php" class="btn btn-outline"><i class="fa-solid fa-calendar-check"></i> Book a Table</a>
+<!-- Hero -->
+<section class="home-hero">
+    <div class="container home-hero-grid">
+        <div class="hh-copy">
+            <span class="hh-badge"><i class="fa-solid fa-star"></i> Rated <?php echo $display_rating; ?>/5 by <?php echo $review_total > 0 ? $review_total . '+' : 'our'; ?> guests</span>
+            <h1>Authentic flavours,<br><span>served hot</span> to your table.</h1>
+            <p>From smoky tandoori starters to creamy curries and fresh dosas. Order online in a few taps or book your favourite table in seconds.</p>
+            <div class="hh-cta">
+                <a href="menu.php" class="btn pill-btn hh-primary"><i class="fa-solid fa-bowl-food"></i> Order Now</a>
+                <a href="reservation.php" class="hh-secondary"><i class="fa-solid fa-calendar-check"></i> Book a Table</a>
+            </div>
+            <div class="hh-trust">
+                <div class="avatars">
+                    <?php foreach (array_slice($reviews, 0, 4) as $rv): ?><span><?php echo htmlspecialchars(initials($rv['full_name'])); ?></span><?php endforeach; ?>
+                </div>
+                <div>
+                    <div class="stars">★★★★★</div>
+                    <small><?php echo (int)$total_customers; ?>+ happy customers</small>
+                </div>
+                <div class="hh-sep"></div>
+                <div class="hh-time"><i class="fa-solid fa-motorcycle"></i><div><strong>30 min</strong><small>avg. delivery</small></div></div>
+            </div>
+        </div>
 
-    <div class="hero-stats">
-        <div><strong><?php echo $total_dishes; ?>+</strong><span>Dishes</span></div>
-        <div><strong><?php echo $total_customers; ?>+</strong><span>Customers</span></div>
-        <div><strong><?php echo $total_orders; ?>+</strong><span>Orders Served</span></div>
-        <div><strong><?php echo $display_rating; ?></strong><span>Average Rating</span></div>
-    </div>
-    <i class="fa-solid fa-chevron-down scroll-indicator"></i>
-</section>
-
-<!-- Stats strip -->
-<section class="section" style="padding:40px 0; background:var(--dark); color:#fff;">
-    <div class="container stat-cards" style="margin-bottom:0;">
-        <div class="stat-card reveal" style="background:var(--dark-soft); box-shadow:none;">
-            <i class="fa-solid fa-bowl-food"></i><h2 style="color:#fff;"><?php echo $total_dishes; ?>+</h2><p style="color:#aaa;">Dishes on Menu</p>
-        </div>
-        <div class="stat-card reveal" style="background:var(--dark-soft); box-shadow:none;">
-            <i class="fa-solid fa-users"></i><h2 style="color:#fff;"><?php echo $total_customers; ?>+</h2><p style="color:#aaa;">Happy Customers</p>
-        </div>
-        <div class="stat-card reveal" style="background:var(--dark-soft); box-shadow:none;">
-            <i class="fa-solid fa-receipt"></i><h2 style="color:#fff;"><?php echo $total_orders; ?>+</h2><p style="color:#aaa;">Orders Served</p>
-        </div>
-        <div class="stat-card reveal" style="background:var(--dark-soft); box-shadow:none;">
-            <i class="fa-solid fa-chair"></i><h2 style="color:#fff;"><?php echo $total_tables; ?></h2><p style="color:#aaa;">Tables Available</p>
+        <div class="hh-art">
+            <div class="hh-ring"></div>
+            <?php foreach ($hero_dishes as $k => $d): ?>
+                <div class="hh-plate p<?php echo $k + 1; ?>">
+                    <img src="<?php echo htmlspecialchars(itemImageUrl($d['image'])); ?>" alt="<?php echo htmlspecialchars($d['item_name']); ?>" <?php echo $k === 0 ? 'fetchpriority="high"' : 'loading="lazy"'; ?> decoding="async" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'">
+                </div>
+            <?php endforeach; ?>
+            <?php if (!empty($hero_dishes)): ?>
+                <div class="hh-float f1"><i class="fa-solid fa-fire"></i><div><small>Bestseller</small><strong><?php echo htmlspecialchars($hero_dishes[0]['item_name']); ?> · ₹<?php echo number_format($hero_dishes[0]['price'], 0); ?></strong></div></div>
+            <?php endif; ?>
+            <div class="hh-float f2"><i class="fa-solid fa-star"></i><div><small>Guest rating</small><strong><?php echo $display_rating; ?> / 5</strong></div></div>
+            <div class="hh-float f3"><i class="fa-solid fa-leaf"></i><div><small>Cooked</small><strong>Fresh daily</strong></div></div>
         </div>
     </div>
 </section>
 
-<!-- Why choose us -->
-<section class="section">
+<!-- Stats -->
+<section class="home-stats">
     <div class="container">
-        <h2 class="section-title">Why Choose Us</h2>
-        <p class="section-subtitle">What makes Tasty Bites your favorite dining spot</p>
-        <div class="stat-cards">
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-truck-fast"></i><h3>Fast Delivery</h3><p>Hot, fresh food delivered to your door in record time.</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-leaf"></i><h3>Fresh Ingredients</h3><p>Sourced daily for the best taste and quality in every dish.</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-chair"></i><h3>Easy Reservations</h3><p>Book your table online in seconds, no waiting on calls.</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-star"></i><h3>Top Rated</h3><p>Loved by our community of returning, happy customers.</p>
-            </div>
+        <div class="hs-grid">
+            <div class="glass-card hs"><div class="ic ic-orange"><i class="fa-solid fa-bowl-food"></i></div><div><strong><?php echo (int)$total_dishes; ?>+</strong><span>Dishes on menu</span></div></div>
+            <div class="glass-card hs"><div class="ic ic-green"><i class="fa-solid fa-users"></i></div><div><strong><?php echo (int)$total_customers; ?>+</strong><span>Happy customers</span></div></div>
+            <div class="glass-card hs"><div class="ic ic-blue"><i class="fa-solid fa-receipt"></i></div><div><strong><?php echo (int)$total_orders; ?>+</strong><span>Orders served</span></div></div>
+            <div class="glass-card hs"><div class="ic ic-yellow"><i class="fa-solid fa-chair"></i></div><div><strong><?php echo (int)$total_tables; ?></strong><span>Tables to book</span></div></div>
         </div>
     </div>
 </section>
 
-<!-- Categories showcase -->
-<section class="section" style="background:#fff;">
+<!-- Categories -->
+<section class="home-section">
     <div class="container">
-        <h2 class="section-title">Explore Our Menu</h2>
-        <p class="section-subtitle">Pick a category and discover your next favorite dish</p>
-        <div class="category-filter" style="margin-bottom:0;">
-            <?php while ($cat = $categories->fetch_assoc()):
-                $icon = $category_icons[$cat['category_name']] ?? 'fa-utensils';
-            ?>
-                <a href="menu.php?category=<?php echo $cat['category_id']; ?>" class="reveal" style="display:flex; align-items:center; gap:8px;">
-                    <i class="fa-solid <?php echo $icon; ?>"></i> <?php echo htmlspecialchars($cat['category_name']); ?>
-                    <span class="badge" style="background:var(--dark);"><?php echo $cat['item_count']; ?></span>
+        <div class="hs-head">
+            <div><span class="eyebrow">Explore</span><h2>Browse by category</h2></div>
+            <a href="menu.php" class="btn-ghost">Full menu <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+        <div class="cat-cards">
+            <?php foreach ($categories as $cat): ?>
+                <a href="menu.php?category=<?php echo (int)$cat['category_id']; ?>" class="cat-card">
+                    <?php if ($cat['cover']): ?><img loading="lazy" decoding="async" src="<?php echo htmlspecialchars(itemImageUrl($cat['cover'])); ?>" alt="" onerror="this.remove()"><?php endif; ?>
+                    <span class="cc-shade"></span>
+                    <span class="cc-ic"><i class="fa-solid <?php echo $category_icons[$cat['category_name']] ?? 'fa-utensils'; ?>"></i></span>
+                    <span class="cc-txt"><strong><?php echo htmlspecialchars($cat['category_name']); ?></strong><small><?php echo (int)$cat['item_count']; ?> dishes</small></span>
                 </a>
-            <?php endwhile; ?>
+            <?php endforeach; ?>
         </div>
     </div>
 </section>
 
-<section class="section">
+<!-- Bestsellers -->
+<section class="home-section alt">
     <div class="container">
-        <h2 class="section-title">Popular Dishes</h2>
-        <p class="section-subtitle">Our customers' most loved picks, fresh from the kitchen</p>
-        <div class="menu-grid">
-            <?php while ($item = $result->fetch_assoc()): ?>
-                <div class="card">
-                    <div class="img-wrap">
+        <div class="hs-head">
+            <div><span class="eyebrow">Most loved</span><h2>Bestsellers this week</h2></div>
+            <a href="menu.php" class="btn-ghost">See all dishes <i class="fa-solid fa-arrow-right"></i></a>
+        </div>
+        <div class="dish-grid">
+            <?php foreach ($bestsellers as $i => $item): ?>
+                <article class="dish-card">
+                    <div class="dish-img">
                         <img class="lazy-img" loading="lazy" decoding="async" width="480" height="300" src="<?php echo htmlspecialchars(itemImageUrl($item['image'])); ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'">
+                        <span class="dish-tag"><i class="fa-solid <?php echo $category_icons[$item['category_name']] ?? 'fa-utensils'; ?>"></i> <?php echo htmlspecialchars($item['category_name']); ?></span>
+                        <?php if ($i < 3 && $item['sold'] > 0): ?><span class="best-tag"><i class="fa-solid fa-trophy"></i> #<?php echo $i + 1; ?></span><?php endif; ?>
                     </div>
-                    <div class="card-body">
+                    <div class="dish-body">
                         <h3><?php echo htmlspecialchars($item['item_name']); ?></h3>
                         <p><?php echo htmlspecialchars($item['description']); ?></p>
-                        <div class="price">₹<?php echo number_format($item['price'], 2); ?></div>
-                        <a href="menu.php" class="btn btn-sm"><i class="fa-solid fa-utensils"></i> Order Now</a>
-                    </div>
-                </div>
-            <?php endwhile; ?>
-        </div>
-    </div>
-</section>
-
-<!-- Testimonials -->
-<section class="section" style="background:#fff;">
-    <div class="container">
-        <h2 class="section-title">What Our Guests Say</h2>
-        <p class="section-subtitle">Real feedback from real food lovers</p>
-        <div class="menu-grid">
-            <?php if ($reviews->num_rows > 0): ?>
-                <?php while ($rv = $reviews->fetch_assoc()): ?>
-                    <div class="card reveal" style="padding:24px;">
-                        <div class="card-body" style="padding:0;">
-                            <p style="color:var(--dark); font-style:italic;">"<?php echo htmlspecialchars($rv['comment']); ?>"</p>
-                            <h3 style="margin-top:16px;"><i class="fa-solid fa-circle-user"></i> <?php echo htmlspecialchars($rv['full_name']); ?></h3>
-                            <div class="review-stars"><?php echo str_repeat('★', (int)$rv['rating']) . str_repeat('☆', 5 - (int)$rv['rating']); ?></div>
+                        <div class="dish-foot">
+                            <span class="dish-price">₹<?php echo number_format($item['price'], 0); ?></span>
+                            <form method="POST" action="menu.php" class="quick-add-form">
+                                <input type="hidden" name="item_id" value="<?php echo (int)$item['item_id']; ?>">
+                                <input type="hidden" name="add_to_cart" value="1">
+                                <input type="hidden" name="return" value="home">
+                                <button type="submit" class="add-btn"><i class="fa-solid fa-plus"></i><span>Add</span></button>
+                            </form>
                         </div>
                     </div>
-                <?php endwhile; ?>
-            <?php else: ?>
-                <div class="card reveal" style="padding:24px;">
-                    <div class="card-body" style="padding:0;">
-                        <p style="color:var(--dark); font-style:italic;">"The butter chicken here is absolutely incredible. Fast delivery and the food arrives piping hot every time."</p>
-                        <h3 style="margin-top:16px;"><i class="fa-solid fa-circle-user"></i> Rohan Mehta</h3>
-                        <div class="review-stars">★★★★★</div>
-                    </div>
-                </div>
-                <div class="card reveal" style="padding:24px;">
-                    <div class="card-body" style="padding:0;">
-                        <p style="color:var(--dark); font-style:italic;">"Booked a table for my anniversary dinner — the reservation system was so smooth and the ambience was perfect."</p>
-                        <h3 style="margin-top:16px;"><i class="fa-solid fa-circle-user"></i> Priya Sharma</h3>
-                        <div class="review-stars">★★★★★</div>
-                    </div>
-                </div>
-                <div class="card reveal" style="padding:24px;">
-                    <div class="card-body" style="padding:0;">
-                        <p style="color:var(--dark); font-style:italic;">"Great variety on the menu, from South Indian to pizza. There's something for everyone in my family."</p>
-                        <h3 style="margin-top:16px;"><i class="fa-solid fa-circle-user"></i> Aman Verma</h3>
-                        <div class="review-stars">★★★★★</div>
-                    </div>
-                </div>
-            <?php endif; ?>
+                </article>
+            <?php endforeach; ?>
         </div>
     </div>
 </section>
 
-<!-- CTA banner -->
-<section class="hero" style="padding:70px 20px;">
-    <h1 style="font-size:2rem;">Hungry Already?</h1>
-    <p>Order online now or reserve a table for a memorable dining experience.</p>
-    <a href="menu.php" class="btn"><i class="fa-solid fa-cart-shopping"></i> Order Now</a>
-    <a href="reservation.php" class="btn btn-outline"><i class="fa-solid fa-calendar-check"></i> Reserve a Table</a>
+<!-- How it works -->
+<section class="home-section">
+    <div class="container">
+        <div class="hs-head center"><div><span class="eyebrow">Simple &amp; quick</span><h2>How it works</h2></div></div>
+        <div class="steps">
+            <div class="glass-card step-card"><span class="step-n">01</span><div class="ic ic-orange"><i class="fa-solid fa-magnifying-glass"></i></div><h3>Pick your dishes</h3><p>Browse <?php echo (int)$total_dishes; ?>+ dishes and add favourites to your cart in one tap.</p></div>
+            <div class="glass-card step-card"><span class="step-n">02</span><div class="ic ic-blue"><i class="fa-solid fa-credit-card"></i></div><h3>Checkout securely</h3><p>Pay by cash, card or online. Free delivery on orders above ₹300.</p></div>
+            <div class="glass-card step-card"><span class="step-n">03</span><div class="ic ic-green"><i class="fa-solid fa-face-smile-beam"></i></div><h3>Enjoy it hot</h3><p>Track your order live from the kitchen to your door, then tell us how it was.</p></div>
+        </div>
+    </div>
 </section>
+
+<!-- Reviews -->
+<section class="home-section alt">
+    <div class="container">
+        <div class="hs-head">
+            <div><span class="eyebrow">Testimonials</span><h2>What our guests say</h2></div>
+            <div class="rating-pill"><strong><?php echo $display_rating; ?></strong><div><div class="stars">★★★★★</div><small><?php echo $review_total > 0 ? $review_total . ' reviews' : 'Guest favourites'; ?></small></div></div>
+        </div>
+        <div class="review-grid">
+            <?php foreach ($reviews as $rv): $rt = max(0, min(5, (int)$rv['rating'])); ?>
+                <figure class="glass-card review-card">
+                    <i class="fa-solid fa-quote-left rq"></i>
+                    <div class="stars"><?php echo str_repeat('★', $rt); ?><span><?php echo str_repeat('★', 5 - $rt); ?></span></div>
+                    <blockquote><?php echo htmlspecialchars($rv['comment']); ?></blockquote>
+                    <figcaption>
+                        <span class="rv-av"><?php echo htmlspecialchars(initials($rv['full_name'])); ?></span>
+                        <div><strong><?php echo htmlspecialchars($rv['full_name']); ?></strong><small><?php echo $rv['created_at'] ? 'Verified order · ' . date('M Y', strtotime($rv['created_at'])) : 'Guest'; ?></small></div>
+                    </figcaption>
+                </figure>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</section>
+
+<!-- Reservation CTA -->
+<section class="home-section">
+    <div class="container">
+        <div class="cta-band">
+            <div class="cta-copy">
+                <span class="eyebrow light">Dine with us</span>
+                <h2>Planning a dinner out?<br>Your table is one tap away.</h2>
+                <p>Lunch 12–3 PM · Dinner 7–11 PM. Pick a date, time and table, and we'll have it ready.</p>
+                <div class="hh-cta">
+                    <a href="reservation.php" class="btn pill-btn hh-primary"><i class="fa-solid fa-calendar-check"></i> Reserve a Table</a>
+                    <a href="menu.php" class="hh-secondary"><i class="fa-solid fa-cart-shopping"></i> Order Online</a>
+                </div>
+            </div>
+            <div class="cta-art">
+                <?php foreach (array_slice($bestsellers, 3, 2) as $d): ?>
+                    <img loading="lazy" decoding="async" src="<?php echo htmlspecialchars(itemImageUrl($d['image'])); ?>" alt="" onerror="this.remove()">
+                <?php endforeach; ?>
+            </div>
+        </div>
+    </div>
+</section>
+
+<?php if (isset($_GET['added'])): ?>
+    <div data-toast="<?php echo htmlspecialchars($_GET['added']); ?> added to cart!"></div>
+<?php endif; ?>
 
 <?php include 'includes/footer.php'; ?>
