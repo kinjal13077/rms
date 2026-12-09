@@ -627,3 +627,16 @@
   border:1.5px solid #f0b9a4; background:#fffaf7; color:var(--primary); font-weight:600; font-size:.8rem; font-family:inherit; transition:all .2s;
 }
 .pick-date-btn:hover{ background:var(--primary); color:#fff; border-color:var(--primary); }
+
+/* Home hero: restaurant photo background (no animated collage) */
+.home-hero.photo-hero{
+  background:
+    linear-gradient(100deg, rgba(14,14,18,.92) 0%, rgba(14,14,18,.75) 45%, rgba(232,73,29,.45) 100%),
+    url('../img/hero.jpg') center/cover no-repeat;
+  padding:110px 0 150px;
+}
+.home-hero.photo-hero::after{ opacity:.5; }
+.photo-hero .home-hero-grid{ grid-template-columns:1fr; }
+.photo-hero .hh-copy{ max-width:640px; }
+@media (max-width:900px){ .home-hero.photo-hero{ padding:70px 0 120px; } }
+@media (max-width:600px){ .home-hero.photo-hero{ padding:54px 0 110px; background-position:65% center; } }

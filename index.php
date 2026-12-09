@@ -18,7 +18,6 @@ $bestsellers = $conn->query("SELECT mi.*, c.category_name, COALESCE(s.sold, 0) A
     LEFT JOIN (SELECT item_id, SUM(quantity) AS sold FROM order_items GROUP BY item_id) s ON s.item_id = mi.item_id
     WHERE mi.availability = 'available'
     ORDER BY sold DESC, mi.created_at DESC LIMIT 8")->fetch_all(MYSQLI_ASSOC);
-$hero_dishes = array_slice($bestsellers, 0, 3);
 
 // Categories with item count and a cover photo
 $categories = $conn->query("SELECT c.category_id, c.category_name, COUNT(mi.item_id) AS item_count,
@@ -52,7 +51,7 @@ function initials($name) {
 ?>
 
 <!-- Hero -->
-<section class="home-hero">
+<section class="home-hero photo-hero">
     <div class="container home-hero-grid">
         <div class="hh-copy">
             <span class="hh-badge"><i class="fa-solid fa-star"></i> Rated <?php echo $display_rating; ?>/5 by <?php echo $review_total > 0 ? $review_total . '+' : 'our'; ?> guests</span>
@@ -75,19 +74,6 @@ function initials($name) {
             </div>
         </div>
 
-        <div class="hh-art">
-            <div class="hh-ring"></div>
-            <?php foreach ($hero_dishes as $k => $d): ?>
-                <div class="hh-plate p<?php echo $k + 1; ?>">
-                    <img src="<?php echo htmlspecialchars(itemImageUrl($d['image'])); ?>" alt="<?php echo htmlspecialchars($d['item_name']); ?>" <?php echo $k === 0 ? 'fetchpriority="high"' : 'loading="lazy"'; ?> decoding="async" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'">
-                </div>
-            <?php endforeach; ?>
-            <?php if (!empty($hero_dishes)): ?>
-                <div class="hh-float f1"><i class="fa-solid fa-fire"></i><div><small>Bestseller</small><strong><?php echo htmlspecialchars($hero_dishes[0]['item_name']); ?> · ₹<?php echo number_format($hero_dishes[0]['price'], 0); ?></strong></div></div>
-            <?php endif; ?>
-            <div class="hh-float f2"><i class="fa-solid fa-star"></i><div><small>Guest rating</small><strong><?php echo $display_rating; ?> / 5</strong></div></div>
-            <div class="hh-float f3"><i class="fa-solid fa-leaf"></i><div><small>Cooked</small><strong>Fresh daily</strong></div></div>
-        </div>
     </div>
 </section>
 
