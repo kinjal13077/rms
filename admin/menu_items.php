@@ -158,7 +158,7 @@ $items = $conn->query("SELECT mi.*, c.category_name FROM menu_items mi JOIN cate
         <tr><th>Image</th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th>Action</th></tr>
         <?php while ($item = $items->fetch_assoc()): ?>
         <tr>
-            <td><img src="<?php echo htmlspecialchars(itemImageUrl($item['image'], '../uploads/')); ?>" style="width:50px;height:50px;object-fit:cover;border-radius:6px;" onerror="this.src='https://via.placeholder.com/50'"></td>
+            <td><img loading="lazy" decoding="async" src="<?php echo htmlspecialchars(itemImageUrl($item['image'], '../uploads/')); ?>" style="width:50px;height:50px;object-fit:cover;border-radius:6px;" onerror="this.onerror=null;this.src='../assets/img/placeholder.svg'"></td>
             <td><?php echo htmlspecialchars($item['item_name']); ?></td>
             <td><?php echo htmlspecialchars($item['category_name']); ?></td>
             <td>₹<?php echo number_format($item['price'], 2); ?></td>

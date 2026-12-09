@@ -43,7 +43,7 @@ $grand_total = $total + $delivery_fee;
                     <?php foreach ($cart as $item): ?>
                         <?php $subtotal = $item['price'] * $item['quantity']; ?>
                         <div class="cart-item reveal" data-item-id="<?php echo $item['item_id']; ?>" data-price="<?php echo $item['price']; ?>">
-                            <img src="<?php echo htmlspecialchars(itemImageUrl($item['image'])); ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" onerror="this.src='https://via.placeholder.com/70'">
+                            <img loading="lazy" decoding="async" src="<?php echo htmlspecialchars(itemImageUrl($item['image'])); ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'">
                             <div class="cart-item-info">
                                 <strong><?php echo htmlspecialchars($item['item_name']); ?></strong>
                                 <span class="cart-item-price">₹<?php echo number_format($item['price'], 2); ?> each</span>

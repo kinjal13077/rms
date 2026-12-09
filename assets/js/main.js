@@ -6,14 +6,15 @@ document.addEventListener('DOMContentLoaded', function () {
             pageLoader.classList.add('loader-hidden');
             setTimeout(function () { pageLoader.remove(); }, 200);
         };
-        const minTime = new Promise(function (resolve) { setTimeout(resolve, 120); });
-        const loaded = new Promise(function (resolve) {
-            if (document.readyState === 'complete') resolve();
-            else window.addEventListener('load', resolve);
-        });
-        const maxWait = new Promise(function (resolve) { setTimeout(resolve, 2000); });
-        Promise.race([Promise.all([minTime, loaded]), maxWait]).then(hideLoader);
+        // Hide as soon as the HTML is ready; images keep loading in the background.
+        requestAnimationFrame(hideLoader);
     }
+
+    // Fade lazy images in once loaded (skeleton shows meanwhile)
+    document.querySelectorAll('img.lazy-img').forEach(function (img) {
+        if (img.complete) img.classList.add('is-loaded');
+        else img.addEventListener('load', function () { img.classList.add('is-loaded'); }, { once: true });
+    });
 
     // Mobile nav toggle
     const toggle = document.querySelector('.nav-toggle');

@@ -1240,3 +1240,19 @@ table tr:hover{ background:#faf8f6; }
   .nav-toggle{ display:flex; }
   .auth-panel .form-wrapper{ margin:12px auto 0; }
 }
+
+/* ---------------- Fast loading ---------------- */
+/* Loader never blocks the page for long, even if JavaScript fails */
+.page-loader{ animation:loaderAutoHide .2s ease 2.5s forwards; transition:opacity .2s ease, visibility .2s ease; }
+@keyframes loaderAutoHide{ to{ opacity:0; visibility:hidden; pointer-events:none; } }
+/* Shimmer skeleton behind images while they download */
+.card .img-wrap{
+  background:linear-gradient(100deg, #eee 30%, #f6f6f6 50%, #eee 70%);
+  background-size:300% 100%;
+  animation:imgShimmer 1.2s linear infinite;
+}
+@keyframes imgShimmer{ from{ background-position:100% 0; } to{ background-position:0 0; } }
+.card img.lazy-img{ opacity:0; transition:opacity .35s ease, transform .5s; }
+.card img.lazy-img.is-loaded{ opacity:1; }
+.card .img-wrap:has(img.is-loaded){ animation:none; background:#eee; }
+@media (prefers-reduced-motion:reduce){ .card .img-wrap{ animation:none; } }

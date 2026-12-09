@@ -87,7 +87,7 @@ if ($selected_category > 0) {
             <?php while ($item = $items->fetch_assoc()): ?>
                 <div class="card" data-name="<?php echo htmlspecialchars($item['item_name']); ?>">
                     <div class="img-wrap">
-                        <img src="<?php echo htmlspecialchars(itemImageUrl($item['image'])); ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" onerror="this.src='https://via.placeholder.com/300x180?text=Tasty+Bites'">
+                        <img class="lazy-img" loading="lazy" decoding="async" width="480" height="300" src="<?php echo htmlspecialchars(itemImageUrl($item['image'])); ?>" alt="<?php echo htmlspecialchars($item['item_name']); ?>" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'">
                     </div>
                     <div class="card-body">
                         <h3><?php echo htmlspecialchars($item['item_name']); ?></h3>
