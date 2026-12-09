@@ -515,12 +515,39 @@ img{ max-width:100%; display:block; }
 .auth-divider{ display:flex; align-items:center; gap:10px; margin:22px 0; color:var(--muted); font-size:.85rem; }
 .auth-divider::before, .auth-divider::after{ content:''; flex:1; height:1px; background:var(--border); }
 
-@media (max-width:900px){
-  .auth-visual{ display:none; }
-  .auth-panel{ padding:16px; }
+/* Safe centering: tall forms scroll from the top instead of being clipped */
+.auth-panel{ align-items:flex-start; }
+.auth-panel .form-wrapper{ margin:auto 0; }
+.form-row .spacer{ visibility:hidden; }
+
+@media (max-width:1200px){
+  .auth-visual{ padding:48px 36px; }
+  .auth-visual h1{ font-size:1.8rem; }
 }
-@media (max-width:480px){
-  .form-row{ grid-template-columns:1fr; }
+@media (max-width:1100px){
+  .auth-page{ height:auto; max-height:none; overflow:visible; min-height:calc(100vh - 64px); }
+  .auth-visual{ display:none; }
+  .auth-panel{ height:auto; overflow:visible; padding:28px 20px 40px; background:var(--light, #f7f5f2); }
+  .auth-panel .form-wrapper{ max-width:560px; padding:28px; box-shadow:var(--shadow-lg); }
+}
+@media (max-width:600px){
+  .form-row{ grid-template-columns:1fr; gap:0; }
+  .form-row .spacer{ display:none; }
+  .auth-panel{ padding:16px 12px 32px; }
+  .auth-panel .form-wrapper{ padding:22px 16px; }
+  .address-section{ padding:10px 10px 2px; }
+  /* 16px inputs stop iPhone Safari from zooming in on focus */
+  .auth-panel .input-wrap input, .auth-panel .input-wrap textarea{ font-size:16px; padding-top:11px; padding-bottom:11px; }
+  .auth-panel .btn{ padding:13px 20px; }
+}
+@media (max-width:360px){
+  .auth-panel .form-wrapper{ padding:18px 12px; }
+  .auth-panel .form-wrapper h2{ font-size:1.2rem; }
+}
+@media (max-height:700px) and (min-width:1101px){
+  .auth-visual{ padding:30px 36px; }
+  .auth-visual-icon{ margin-bottom:12px; }
+  .auth-visual p{ margin-bottom:16px; }
 }
 
 .alert{
@@ -1197,4 +1224,19 @@ table tr:hover{ background:#faf8f6; }
 @keyframes loader-letter{
   0%, 100%{ opacity:.25; transform:translateY(0); color:var(--white); }
   50%{ opacity:1; transform:translateY(-4px); color:var(--accent); }
+}
+
+/* ---------------- Tablet fixes ---------------- */
+.navbar .logo{ white-space:nowrap; }
+@media (max-width:1100px){
+  .nav-links{
+    position:absolute; top:64px; left:0; right:0;
+    background:var(--dark-soft); flex-direction:column; align-items:stretch;
+    padding:16px; display:none; gap:6px;
+    max-height:calc(100vh - 64px); overflow-y:auto;
+  }
+  .nav-links.show{ display:flex; animation:slideUp .25s ease both; }
+  .nav-links a{ width:100%; }
+  .nav-toggle{ display:flex; }
+  .auth-panel .form-wrapper{ margin:12px auto 0; }
 }

@@ -175,7 +175,7 @@ include 'includes/header.php';
                             <input type="text" name="pincode" placeholder="e.g. 380015" inputmode="numeric" pattern="[0-9]{4,10}" maxlength="10" required value="<?php echo isset($_POST['pincode']) ? htmlspecialchars($_POST['pincode']) : ''; ?>">
                         </div>
                     </div>
-                    <div class="form-group" aria-hidden="true" style="visibility:hidden;"></div>
+                    <div class="form-group spacer" aria-hidden="true"></div>
                 </div>
             </div>
             <div class="form-row">
