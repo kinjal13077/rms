@@ -405,3 +405,221 @@ html.lo-open, html.lo-open body{ overflow:hidden; }
   .lo-modal, .lo-card{ transition:none; }
   .lo-ring, .lo-modal.show .lo-icon i, .auth-visual::before, .auth-visual::after{ animation:none; }
 }
+
+/* ---------------- Register: 3-step wizard ---------------- */
+.reg-steps{
+  position:relative;
+  display:flex;
+  margin:4px 0 24px;
+}
+.reg-step{
+  flex:1;
+  position:relative;
+  z-index:1;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:7px;
+}
+.reg-step.is-done{ cursor:pointer; }
+.reg-step-dot{
+  width:40px; height:40px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:50%;
+  background:#f1eeeb;
+  color:#a3a1a8;
+  border:3px solid #fff;
+  font-size:.9rem;
+  transition:background .3s ease, color .3s ease, box-shadow .3s ease, transform .3s ease;
+}
+.reg-step-dot .reg-step-done{ display:none; }
+.reg-step.is-active .reg-step-dot{
+  background:linear-gradient(135deg, #ff7a4d, #e8491d);
+  color:#fff;
+  box-shadow:0 0 0 5px rgba(232,73,29,.14), 0 8px 18px rgba(232,73,29,.3);
+  transform:scale(1.06);
+}
+.reg-step.is-done .reg-step-dot{ background:var(--primary); color:#fff; }
+.reg-step.is-done .reg-step-dot i:first-child{ display:none; }
+.reg-step.is-done .reg-step-dot .reg-step-done{ display:inline-block; animation:pop .3s ease; }
+.reg-step.is-done:hover .reg-step-dot{ transform:scale(1.08); }
+.reg-step-label{
+  font-size:.74rem;
+  font-weight:600;
+  color:#a3a1a8;
+  letter-spacing:.02em;
+  transition:color .3s ease;
+}
+.reg-step.is-active .reg-step-label{ color:var(--dark); }
+.reg-step.is-done .reg-step-label{ color:var(--primary); }
+.reg-steps-track{
+  position:absolute;
+  top:19px;
+  left:calc(100% / 6);
+  right:calc(100% / 6);
+  height:3px;
+  border-radius:3px;
+  background:#efebe7;
+}
+.reg-steps-fill{
+  display:block;
+  width:0;
+  height:100%;
+  border-radius:3px;
+  background:linear-gradient(90deg, #e8491d, #ff7a4d);
+  transition:width .45s cubic-bezier(.4,0,.2,1);
+}
+
+/* Without JS every section shows and the form still submits normally */
+.reg-form:not(.js-steps) .reg-steps,
+.reg-form:not(.js-steps) .reg-back,
+.reg-form:not(.js-steps) .reg-next,
+.reg-form:not(.js-steps) .reg-summary,
+.reg-form:not(.js-steps) .reg-panel-kicker{ display:none; }
+.reg-form.js-steps .reg-panel{ display:none; }
+.reg-form.js-steps .reg-panel.is-active{ display:block; animation:regIn .4s cubic-bezier(.4,0,.2,1) both; }
+@keyframes regIn{
+  from{ opacity:0; transform:translateX(18px); }
+  to{ opacity:1; transform:translateX(0); }
+}
+.reg-panel.shake{ animation:regShake .4s ease !important; }
+@keyframes regShake{
+  0%,100%{ transform:translateX(0); }
+  20%,60%{ transform:translateX(-6px); }
+  40%,80%{ transform:translateX(6px); }
+}
+.reg-panel-head{ margin-bottom:14px; }
+.reg-panel-kicker{
+  display:block;
+  font-size:.7rem;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+  color:var(--primary);
+}
+.reg-panel-head h3{
+  margin:2px 0 0;
+  font-size:1.08rem;
+  font-weight:700;
+  color:var(--dark);
+}
+.auth-panel .form-group label .optional{ font-weight:400; color:#a3a1a8; }
+
+/* inline field errors */
+.auth-panel .form-group.has-error .input-wrap input{
+  border-color:var(--danger);
+  background:#fff7f6;
+  box-shadow:0 0 0 4px rgba(217,52,43,.08);
+}
+.auth-panel .form-group.has-error .field-icon{ color:var(--danger) !important; }
+.field-error{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  margin-top:6px;
+  font-size:.76rem;
+  font-weight:500;
+  color:var(--danger);
+  animation:slideUp .25s ease both;
+}
+
+/* step 3 summary card */
+.reg-summary{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  padding:12px 14px;
+  margin-bottom:16px;
+  border-radius:16px;
+  background:linear-gradient(135deg, #fff4ee, #fffaf2);
+  border:1px solid #f6e2d7;
+}
+.reg-summary-avatar{
+  flex-shrink:0;
+  width:44px; height:44px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:50%;
+  background:linear-gradient(135deg, #ff7a4d, #e8491d);
+  color:#fff;
+  font-weight:700;
+  font-size:1.1rem;
+  box-shadow:0 6px 14px rgba(232,73,29,.28);
+}
+.reg-summary-text{ flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.35; }
+.reg-summary-text strong{ font-size:.92rem; color:var(--dark); }
+.reg-summary-text span{
+  font-size:.76rem;
+  color:var(--muted);
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.reg-summary-edit{
+  flex-shrink:0;
+  width:34px; height:34px;
+  border:none;
+  border-radius:50%;
+  background:#fff;
+  color:var(--primary);
+  cursor:pointer;
+  box-shadow:0 2px 8px rgba(27,27,35,.08);
+  transition:transform .2s ease, background .2s ease;
+}
+.reg-summary-edit:hover{ transform:scale(1.08); background:var(--primary); color:#fff; }
+
+/* password strength meter */
+.pw-meter{
+  display:grid;
+  grid-template-columns:repeat(4, 1fr);
+  gap:6px;
+  margin-top:9px;
+}
+.pw-meter span{
+  height:4px;
+  border-radius:4px;
+  background:#ece8e4;
+  transition:background .3s ease;
+}
+.pw-meter span.weak{ background:#d9342b; }
+.pw-meter span.fair{ background:#f39c12; }
+.pw-meter span.good{ background:#2fae6b; }
+.pw-meter span.strong{ background:#1f9d55; }
+.pw-meter-label{ display:block; margin-top:6px; font-size:.74rem; color:#a3a1a8; }
+.pw-meter-label.weak{ color:#d9342b; }
+.pw-meter-label.fair{ color:#d68910; }
+.pw-meter-label.good, .pw-meter-label.strong{ color:#1f9d55; }
+
+/* wizard navigation */
+.reg-nav{
+  display:flex;
+  gap:12px;
+  margin-top:10px;
+}
+.auth-panel .reg-nav .btn{ flex:1; margin-top:0; }
+.reg-back{
+  height:50px;
+  padding:0 20px;
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  border:1.5px solid #e6e2de;
+  border-radius:12px;
+  background:#fff;
+  color:var(--dark);
+  font-family:inherit;
+  font-size:.92rem;
+  font-weight:600;
+  cursor:pointer;
+  transition:border-color .2s ease, transform .2s ease;
+}
+.reg-back:hover{ border-color:var(--dark); transform:translateY(-2px); }
+.reg-form:not(.js-steps) .reg-submit{ width:100%; }
+
+@media (max-width:600px){
+  .reg-step-dot{ width:36px; height:36px; font-size:.82rem; }
+  .reg-steps-track{ top:17px; }
+  .reg-back{ padding:0 16px; }
+}
+@media (prefers-reduced-motion:reduce){
+  .reg-form.js-steps .reg-panel.is-active, .reg-panel.shake{ animation:none !important; }
+}
