@@ -2,8 +2,14 @@
  * themed delete confirmation and auto-hiding flash messages. */
 (function () {
     var PLACEHOLDER = '../assets/img/placeholder.svg';
-    var MAX_BYTES = 2 * 1024 * 1024;
-    var TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    var MAX_BYTES = 5 * 1024 * 1024;
+    // Any image a browser can display; SVG is refused (it can carry scripts).
+    function isAllowedImage(file) {
+        var name = (file.name || '').toLowerCase();
+        if (file.type === 'image/svg+xml' || /\.svgz?$/.test(name)) return false;
+        if (file.type) return file.type.indexOf('image/') === 0;
+        return /\.(jpe?g|jfif|pjpeg|png|gif|webp|bmp|avif|ico|heic|heif)$/.test(name);
+    }
 
     /* ---------- Modals ---------- */
     function openModal(modal) {
@@ -108,11 +114,11 @@
         p.input.addEventListener('change', function () {
             var file = p.input.files && p.input.files[0];
             if (!file) { showOriginal(picker); return; }
-            if (TYPES.indexOf(file.type) === -1 || file.size > MAX_BYTES) {
+            if (!isAllowedImage(file) || file.size > MAX_BYTES) {
                 showOriginal(picker);
                 p.note.textContent = file.size > MAX_BYTES
-                    ? 'That image is larger than 2 MB. Please choose a smaller one.'
-                    : 'Please choose a JPG, PNG or WEBP image.';
+                    ? 'That image is larger than 5 MB. Please choose a smaller one.'
+                    : 'Please choose an image file (JPG, PNG, WEBP, GIF, BMP or AVIF).';
                 p.note.classList.add('is-error');
                 return;
             }

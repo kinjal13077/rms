@@ -2,7 +2,7 @@
 require_once __DIR__ . '/admin_init.php';
 
 const ITEM_UPLOAD_DIR = __DIR__ . '/../uploads/';
-const ITEM_MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+const ITEM_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /**
  * Validates and stores an uploaded item photo.
@@ -14,27 +14,53 @@ function save_item_image($field) {
     }
     $file = $_FILES[$field];
     if (in_array($file['error'], [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || $file['size'] > ITEM_MAX_IMAGE_BYTES) {
-        return [null, 'The image is too large. Please choose one under 2 MB.'];
+        return [null, 'The image is too large. Please choose one under 5 MB.'];
     }
     if ($file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
         return [null, 'The image could not be uploaded. Please try again.'];
     }
-    // Trust the file's real content, not its name.
-    $types = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
-    $info = @getimagesize($file['tmp_name']);
-    if (!$info || !isset($types[$info[2]])) {
-        return [null, 'Please upload a JPG, PNG or WEBP image.'];
+    // Trust the file's real content (its first bytes), not its name.
+    $ext = detect_image_type($file['tmp_name']);
+    if ($ext === 'heic') {
+        return [null, 'HEIC/HEIF photos (iPhone) cannot be shown in most browsers. Please save it as JPG and upload again.'];
     }
-    $name = 'item_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $types[$info[2]];
+    if ($ext === null) {
+        return [null, 'That file is not a supported image. Use JPG, PNG, WEBP, GIF, BMP, AVIF or ICO.'];
+    }
+    $name = 'item_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $ext;
     if (!move_uploaded_file($file['tmp_name'], ITEM_UPLOAD_DIR . $name)) {
         return [null, 'The image could not be saved. Make sure the uploads folder is writable.'];
     }
     return [$name, null];
 }
 
+/**
+ * Returns the file extension for a browser-displayable image, judged by its
+ * magic bytes: jpg, png, gif, webp, bmp, avif, ico; 'heic' for HEIC/HEIF;
+ * null for anything else. SVG is refused on purpose: it can carry scripts.
+ */
+function detect_image_type($path) {
+    $head = @file_get_contents($path, false, null, 0, 32);
+    if ($head === false || strlen($head) < 12) return null;
+    if (strncmp($head, "\xFF\xD8\xFF", 3) === 0) return 'jpg';
+    if (strncmp($head, "\x89PNG\r\n\x1A\n", 8) === 0) return 'png';
+    if (strncmp($head, 'GIF87a', 6) === 0 || strncmp($head, 'GIF89a', 6) === 0) return 'gif';
+    if (strncmp($head, 'RIFF', 4) === 0 && substr($head, 8, 4) === 'WEBP') return 'webp';
+    if (strncmp($head, 'BM', 2) === 0) return 'bmp';
+    if (strncmp($head, "\x00\x00\x01\x00", 4) === 0) return 'ico';
+    if (substr($head, 4, 4) === 'ftyp') {
+        $brands = substr($head, 8, 4) . substr($head, 16, 16);
+        if (strpos($brands, 'avif') !== false || strpos($brands, 'avis') !== false) return 'avif';
+        foreach (['heic', 'heix', 'hevc', 'mif1', 'msf1', 'heif'] as $b) {
+            if (strpos($brands, $b) !== false) return 'heic';
+        }
+    }
+    return null;
+}
+
 /** Removes an uploaded item photo from disk once no menu item uses it any more. */
 function remove_unused_item_image($conn, $image) {
-    if (!is_string($image) || !preg_match('/^item_[A-Za-z0-9_]+\.(jpe?g|png|webp)$/', $image)) {
+    if (!is_string($image) || !preg_match('/^item_[A-Za-z0-9_]+\.(jpe?g|png|webp|gif|bmp|avif|ico)$/', $image)) {
         return; // seeded photos (menu_XX.jpg) and external URLs are left alone
     }
     $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM menu_items WHERE image = ?");
@@ -206,10 +232,10 @@ $close_url = admin_url_without('menu_items.php');
                     </div>
                     <div class="img-picker-body">
                         <label class="img-picker-drop">
-                            <input type="file" name="image" accept="image/jpeg,image/png,image/webp">
+                            <input type="file" name="image" accept="image/*">
                             <i class="fa-solid fa-cloud-arrow-up"></i>
                             <strong data-label><?php echo $is_edit ? 'Change photo' : 'Upload photo'; ?></strong>
-                            <span>JPG, PNG or WEBP &middot; max 2 MB</span>
+                            <span>JPG, PNG, WEBP, GIF, BMP, AVIF &middot; max 5 MB</span>
                         </label>
                         <p class="img-picker-note" data-note><?php echo $is_edit ? 'Leave empty to keep the current photo.' : 'Optional: without a photo, one is looked up by the item name.'; ?></p>
                         <button type="button" class="img-picker-reset" data-reset hidden><i class="fa-solid fa-rotate-left"></i> Undo new photo</button>
