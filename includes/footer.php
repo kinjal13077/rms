@@ -51,6 +51,6 @@
   </div>
 </footer>
 <?php endif; ?>
-<script src="<?php echo isset($base) ? $base : ''; ?>assets/js/main.js"></script>
+<script src="<?php echo isset($base) ? $base : ''; ?>assets/js/main.js<?php echo asset_v('assets/js/main.js'); ?>"></script>
 </body>
 </html>

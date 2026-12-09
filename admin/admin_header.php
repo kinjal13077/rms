@@ -15,8 +15,8 @@ $current = basename($_SERVER['PHP_SELF']);
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg">
-<link rel="stylesheet" href="../assets/css/style.css">
-<script src="../assets/js/favicon-animate.js" defer></script>
+<link rel="stylesheet" href="../assets/css/style.css<?php echo asset_v('assets/css/style.css'); ?>">
+<script src="../assets/js/favicon-animate.js<?php echo asset_v('assets/js/favicon-animate.js'); ?>" defer></script>
 </head>
 <body>
 <div id="page-loader" class="page-loader">

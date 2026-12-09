@@ -5,6 +5,15 @@ if (session_status() === PHP_SESSION_NONE) {
 
 define('CART_MAX_QTY', 5);
 
+/**
+ * Appends ?v=<last-modified time> to a static asset so browsers and the
+ * host's cache fetch the new file after every upload.
+ */
+function asset_v($path) {
+    $file = __DIR__ . '/../' . $path;
+    return is_file($file) ? '?v=' . filemtime($file) : '';
+}
+
 function isLoggedIn() {
     return isset($_SESSION['user_id']);
 }
