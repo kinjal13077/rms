@@ -85,17 +85,23 @@ include 'includes/header.php';
 <div class="auth-page">
   <div class="auth-visual">
     <i class="fa-solid fa-utensils auth-visual-icon"></i>
-    <h1>Join the Tasty Bites family</h1>
+    <h1>Join the <span>Tasty Bites</span> family</h1>
     <p>Create your free account to order your favourite dishes online, track every order, and reserve a table in seconds.</p>
     <ul class="auth-visual-list">
       <li><i class="fa-solid fa-bowl-food"></i> Browse our full menu &amp; order online</li>
       <li><i class="fa-solid fa-calendar-check"></i> Reserve a table instantly</li>
       <li><i class="fa-solid fa-receipt"></i> Track your order history anytime</li>
     </ul>
+    <div class="auth-stats">
+      <div><strong>40+</strong><span>Dishes</span></div>
+      <div><strong>4.8 <i class="fa-solid fa-star"></i></strong><span>Rating</span></div>
+      <div><strong>7</strong><span>Days open</span></div>
+    </div>
   </div>
 
   <div class="auth-panel">
     <div class="form-wrapper">
+        <div class="auth-badge-wrap"><span class="auth-badge"><i class="fa-solid fa-wand-magic-sparkles"></i> New here? Join free</span></div>
         <h2>Create an Account</h2>
         <p class="auth-subtitle">It's quick, free, and only takes a minute.</p>
 

@@ -52,17 +52,23 @@ include 'includes/header.php';
 <div class="auth-page">
   <div class="auth-visual">
     <i class="fa-solid fa-utensils auth-visual-icon"></i>
-    <h1>Welcome back to Tasty Bites</h1>
+    <h1>Welcome back to <span>Tasty Bites</span></h1>
     <p>Log in to pick up right where you left off — your cart, your orders, and your favourite table.</p>
     <ul class="auth-visual-list">
       <li><i class="fa-solid fa-cart-shopping"></i> Pick up your saved cart</li>
       <li><i class="fa-solid fa-receipt"></i> View your past orders</li>
       <li><i class="fa-solid fa-calendar-check"></i> Manage your reservations</li>
     </ul>
+    <div class="auth-stats">
+      <div><strong>40+</strong><span>Dishes</span></div>
+      <div><strong>4.8 <i class="fa-solid fa-star"></i></strong><span>Rating</span></div>
+      <div><strong>7</strong><span>Days open</span></div>
+    </div>
   </div>
 
   <div class="auth-panel">
     <div class="form-wrapper">
+        <div class="auth-badge-wrap"><span class="auth-badge"><i class="fa-solid fa-hand-sparkles"></i> Welcome back</span></div>
         <h2>Login to Your Account</h2>
         <p class="auth-subtitle">Enter your details to continue.</p>
 

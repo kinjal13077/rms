@@ -16,6 +16,8 @@ function navActive($file, $current) { return $current === $file ? 'active' : '';
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>assets/img/favicon.svg">
 <link rel="stylesheet" href="<?php echo $base; ?>assets/css/style.css<?php echo asset_v('assets/css/style.css'); ?>">
+<link rel="stylesheet" href="<?php echo $base; ?>assets/css/theme.css<?php echo asset_v('assets/css/theme.css'); ?>">
+<script src="<?php echo $base; ?>assets/js/logout-modal.js<?php echo asset_v('assets/js/logout-modal.js'); ?>" defer></script>
 <script src="<?php echo $base; ?>assets/js/favicon-animate.js<?php echo asset_v('assets/js/favicon-animate.js'); ?>" defer></script>
 </head>
 <body>
