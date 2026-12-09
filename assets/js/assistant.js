@@ -546,13 +546,319 @@
             tot.appendChild(el('span', null, 'Total'));
             tot.appendChild(el('strong', null, m.total));
             c.appendChild(tot);
+            var co = el('button', 'tba-btn tba-btn-block', 'Checkout');
+            co.type = 'button';
+            co.prepend(icon('bag-shopping'));
+            co.addEventListener('click', function () { request({ action: 'checkout' }, 'Checkout'); });
+            c.appendChild(co);
             return c;
         },
 
         form: function (m) {
             return m.form === 'verify' ? verifyForm(m) : bookingForm(m);
-        }
+        },
+
+        checkout: function (m) { return checkoutCard(m); },
+
+        receipt: function (m) { return receiptCard(m.order); }
     };
+
+    /* ---------------- checkout: review card ---------------- */
+    function checkoutCard(m) {
+        var c = el('div', 'tba-card tba-checkout' + (m.done ? ' is-done' : ''));
+        var h = el('div', 'tba-co-head');
+        var hi = el('span', 'tba-co-head-icon');
+        hi.appendChild(icon('bag-shopping'));
+        h.appendChild(hi);
+        var ht = el('div');
+        ht.appendChild(el('strong', null, 'Review your order'));
+        var count = (m.items || []).reduce(function (n, it) { return n + it.qty; }, 0);
+        ht.appendChild(el('span', null, count + (count === 1 ? ' item' : ' items')));
+        h.appendChild(ht);
+        c.appendChild(h);
+
+        var list = el('div', 'tba-co-items');
+        (m.items || []).forEach(function (it) {
+            var r = el('div', 'tba-co-item');
+            r.appendChild(img(it.image, it.name));
+            var t = el('div', 'tba-co-item-text');
+            t.appendChild(el('strong', null, it.name));
+            t.appendChild(el('span', null, it.unit + ' each'));
+            r.appendChild(t);
+            var side = el('div', 'tba-co-item-side');
+            side.appendChild(el('b', null, it.price));
+            var q = el('div', 'tba-qty');
+            var minus = el('button', null);
+            minus.type = 'button';
+            minus.setAttribute('aria-label', it.qty > 1 ? 'Decrease quantity' : 'Remove ' + it.name);
+            minus.appendChild(icon(it.qty > 1 ? 'minus' : 'trash-can'));
+            var out = el('output', null, it.qty);
+            var plus = el('button', null);
+            plus.type = 'button';
+            plus.setAttribute('aria-label', 'Increase quantity');
+            plus.appendChild(icon('plus'));
+            plus.disabled = it.qty >= (m.max_qty || 5);
+            minus.addEventListener('click', function () { updateCheckout(c, m, it.id, it.qty - 1); });
+            plus.addEventListener('click', function () { updateCheckout(c, m, it.id, it.qty + 1); });
+            q.appendChild(minus);
+            q.appendChild(out);
+            q.appendChild(plus);
+            side.appendChild(q);
+            r.appendChild(side);
+            list.appendChild(r);
+        });
+        c.appendChild(list);
+
+        var addr = el('div', 'tba-co-addr');
+        addr.appendChild(icon('location-dot'));
+        var at = el('div');
+        at.appendChild(el('span', null, 'Deliver to'));
+        at.appendChild(el('strong', null, m.address || 'No address saved yet'));
+        addr.appendChild(at);
+        var edit = el('a', null, m.address ? 'Change' : 'Add');
+        edit.href = url('profile.php');
+        addr.appendChild(edit);
+        c.appendChild(addr);
+
+        c.appendChild(el('div', 'tba-co-label', 'Payment method'));
+        var pays = el('div', 'tba-pay-options');
+        var chosen = m.payment || 'cash';
+        (m.payments || []).forEach(function (p) {
+            var b = el('button', 'tba-pay' + (p.value === chosen ? ' is-active' : ''));
+            b.type = 'button';
+            b.setAttribute('aria-pressed', p.value === chosen ? 'true' : 'false');
+            var pi = el('span', 'tba-pay-icon');
+            pi.appendChild(icon(p.icon));
+            b.appendChild(pi);
+            b.appendChild(el('span', 'tba-pay-label', p.label));
+            b.appendChild(el('span', 'tba-pay-check'));
+            b.addEventListener('click', function () {
+                chosen = p.value;
+                m.payment = p.value;
+                pays.querySelectorAll('.tba-pay').forEach(function (x) {
+                    x.classList.toggle('is-active', x === b);
+                    x.setAttribute('aria-pressed', x === b ? 'true' : 'false');
+                });
+                saveHistory();
+            });
+            pays.appendChild(b);
+        });
+        c.appendChild(pays);
+
+        var sums = el('div', 'tba-co-sums');
+        [['Subtotal', m.subtotal], ['Delivery', m.delivery]].forEach(function (x) {
+            var row = el('div', 'tba-cart-line');
+            row.appendChild(el('span', null, x[0]));
+            row.appendChild(el('span', x[1] === 'FREE' ? 'is-free' : null, x[1]));
+            sums.appendChild(row);
+        });
+        sums.appendChild(el('small', 'tba-co-hint', m.delivery_hint));
+        var tot = el('div', 'tba-order-total');
+        tot.appendChild(el('span', null, 'Total to pay'));
+        tot.appendChild(el('strong', null, m.total));
+        sums.appendChild(tot);
+        c.appendChild(sums);
+
+        var go = el('button', 'tba-btn tba-btn-block tba-co-place');
+        go.type = 'button';
+        go.appendChild(icon('lock'));
+        go.appendChild(document.createTextNode(' Place order · ' + m.total));
+        go.disabled = !!m.done;
+        go.addEventListener('click', function () {
+            var opt = (m.payments || []).filter(function (p) { return p.value === chosen; })[0];
+            openConfirm(c, m, opt);
+        });
+        c.appendChild(go);
+        if (m.done) c.appendChild(el('div', 'tba-co-done', 'Order placed ✓'));
+        return c;
+    }
+
+    /* Change a quantity without adding chat bubbles: the card refreshes in place. */
+    function updateCheckout(card, m, id, qty) {
+        if (busy || m.done) return;
+        setBusy(true);
+        card.classList.add('is-loading');
+        api({ action: 'cart_update', payload: { id: id, qty: qty } }).then(function (data) {
+            setBusy(false);
+            var next = data.messages.filter(function (x) { return x.type === 'checkout'; })[0];
+            var keep = m.payment;
+            Object.keys(m).forEach(function (k) { delete m[k]; });
+            if (next) {
+                Object.assign(m, next, { payment: keep });
+                card.replaceWith(checkoutCard(m));
+            } else {
+                // Cart became empty: turn the card into the server's text reply
+                var txt = data.messages[data.messages.length - 1] || { type: 'text', text: 'Your cart is empty.' };
+                Object.assign(m, txt);
+                card.replaceWith(RENDER[txt.type] ? RENDER[txt.type](txt) : RENDER.text(txt));
+                renderChips(data.chips);
+            }
+            saveHistory();
+        });
+    }
+
+    /* ---------------- checkout: confirmation modal ---------------- */
+    function openConfirm(card, m, opt) {
+        if (busy || !opt) return;
+        var overlay = el('div', 'tba-modal');
+        overlay.setAttribute('role', 'alertdialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-label', 'Confirm your order');
+        var box = el('div', 'tba-modal-box');
+
+        var x = el('button', 'tba-modal-x');
+        x.type = 'button';
+        x.setAttribute('aria-label', 'Cancel');
+        x.appendChild(icon('xmark'));
+        box.appendChild(x);
+
+        var mi = el('div', 'tba-modal-icon tba-pay-' + opt.value);
+        mi.appendChild(icon(opt.icon));
+        box.appendChild(mi);
+        box.appendChild(el('h4', null, 'Confirm your order'));
+        box.appendChild(el('div', 'tba-modal-amount', m.total));
+        box.appendChild(el('p', 'tba-modal-sub', (m.items || []).reduce(function (n, it) { return n + it.qty; }, 0) + ' items · ' + opt.label));
+
+        var details = el('div', 'tba-modal-details');
+        var rows = [['money-check', 'Payment', opt.label], ['circle-info', 'How to pay', opt.note], ['location-dot', 'Deliver to', m.address || 'Address from your profile'], ['clock', 'Estimated arrival', '30–40 min']];
+        rows.forEach(function (r) {
+            var d = el('div');
+            d.appendChild(icon(r[0]));
+            var t = el('span');
+            t.appendChild(el('small', null, r[1]));
+            t.appendChild(el('strong', null, r[2]));
+            d.appendChild(t);
+            details.appendChild(d);
+        });
+        box.appendChild(details);
+
+        var acts = el('div', 'tba-actions');
+        var cancel = el('button', 'tba-btn tba-btn-ghost', 'Go back');
+        cancel.type = 'button';
+        var ok = el('button', 'tba-btn tba-modal-ok');
+        ok.type = 'button';
+        ok.appendChild(icon('check'));
+        ok.appendChild(document.createTextNode(' Confirm order'));
+        acts.appendChild(cancel);
+        acts.appendChild(ok);
+        box.appendChild(acts);
+        overlay.appendChild(box);
+        panel.appendChild(overlay);
+        requestAnimationFrame(function () { overlay.classList.add('show'); });
+        setTimeout(function () { ok.focus({ preventScroll: true }); }, 200);
+
+        function close() {
+            overlay.classList.remove('show');
+            setTimeout(function () { overlay.remove(); }, 250);
+        }
+        x.addEventListener('click', close);
+        cancel.addEventListener('click', close);
+        overlay.addEventListener('click', function (e) { if (e.target === overlay && !busy) close(); });
+
+        ok.addEventListener('click', function () {
+            if (busy) return;
+            setBusy(true);
+            ok.disabled = cancel.disabled = x.disabled = true;
+            ok.textContent = '';
+            ok.appendChild(icon('circle-notch', 'fa-spin'));
+            ok.appendChild(document.createTextNode(' Placing order…'));
+            api({ action: 'place_order', payload: { payment: opt.value, nonce: m.nonce } }).then(function (data) {
+                var placed = data.messages.some(function (msg) { return msg.type === 'receipt'; });
+                if (placed) {
+                    box.classList.add('is-success');
+                    box.textContent = '';
+                    var tick = el('div', 'tba-success-tick');
+                    tick.innerHTML = '<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>';
+                    box.appendChild(tick);
+                    box.appendChild(el('h4', null, 'Order placed!'));
+                    box.appendChild(el('p', 'tba-modal-sub', 'Sending it to our kitchen…'));
+                    m.done = true;
+                    var doneCard = checkoutCard(m);
+                    card.replaceWith(doneCard);
+                    setTimeout(function () {
+                        close();
+                        addUserMessage('Place order · ' + opt.label);
+                        renderReply(data);
+                        setBusy(false);
+                    }, 1300);
+                } else {
+                    close();
+                    setBusy(false);
+                    renderReply(data);
+                }
+            });
+        });
+    }
+
+    /* ---------------- order summary after placing ---------------- */
+    function receiptCard(o) {
+        var c = el('div', 'tba-card tba-receipt');
+        var top = el('div', 'tba-receipt-top');
+        var burst = el('div', 'tba-receipt-burst');
+        burst.appendChild(icon('check'));
+        for (var i = 0; i < 8; i++) burst.appendChild(el('i', 'tba-confetti tba-confetti-' + i));
+        top.appendChild(burst);
+        top.appendChild(el('strong', null, 'Order placed successfully!'));
+        top.appendChild(el('span', null, 'Order #' + o.id + ' · ' + o.date));
+        c.appendChild(top);
+
+        var eta = el('div', 'tba-receipt-eta');
+        eta.appendChild(icon('motorcycle'));
+        var et = el('div');
+        et.appendChild(el('small', null, 'Estimated delivery'));
+        et.appendChild(el('strong', null, o.eta));
+        eta.appendChild(et);
+        eta.appendChild(statusPill(o.status));
+        c.appendChild(eta);
+
+        var body = el('div', 'tba-receipt-body');
+        body.appendChild(el('div', 'tba-co-label', 'Order summary · ' + o.count + ' items'));
+        var list = el('div', 'tba-order-items');
+        (o.items || []).forEach(function (it) {
+            var r = el('div', 'tba-order-item');
+            r.appendChild(img(it.image, it.name));
+            var t = el('div');
+            t.appendChild(el('strong', null, it.name));
+            t.appendChild(el('span', null, 'Qty ' + it.qty));
+            r.appendChild(t);
+            r.appendChild(el('b', null, it.price));
+            list.appendChild(r);
+        });
+        body.appendChild(list);
+        [['Subtotal', o.subtotal], ['Delivery', o.delivery]].forEach(function (x) {
+            var row = el('div', 'tba-cart-line');
+            row.appendChild(el('span', null, x[0]));
+            row.appendChild(el('span', x[1] === 'FREE' ? 'is-free' : null, x[1]));
+            body.appendChild(row);
+        });
+        var tot = el('div', 'tba-order-total');
+        tot.appendChild(el('span', null, 'Total'));
+        tot.appendChild(el('strong', null, o.total));
+        body.appendChild(tot);
+
+        var info = el('div', 'tba-receipt-info');
+        [['wallet', o.payment_label, o.payment_status], ['location-dot', o.address || 'Address from your profile', null]].forEach(function (x) {
+            var d = el('div');
+            d.appendChild(icon(x[0]));
+            d.appendChild(el('span', null, x[1]));
+            if (x[2]) d.appendChild(statusPill(x[2]));
+            info.appendChild(d);
+        });
+        body.appendChild(info);
+
+        var acts = el('div', 'tba-actions');
+        var track = el('button', 'tba-btn', 'Track order');
+        track.type = 'button';
+        track.prepend(icon('location-crosshairs'));
+        track.addEventListener('click', function () { request({ action: 'order', payload: { id: o.id } }, 'Track order #' + o.id); });
+        var full = el('a', 'tba-btn tba-btn-ghost', 'Full details');
+        full.href = url(o.link);
+        acts.appendChild(track);
+        acts.appendChild(full);
+        body.appendChild(acts);
+        c.appendChild(body);
+        return c;
+    }
 
     function bookingForm(m) {
         var f = el('form', 'tba-card tba-form');
@@ -670,54 +976,69 @@
         send.disabled = b;
     }
 
-    function request(payload, userLabel) {
-        if (busy) return Promise.resolve();
-        if (userLabel) {
-            addUser(userLabel, true);
-            history.push({ who: 'user', text: userLabel });
-        }
-        chipsBar.textContent = '';
-        chipsBar.classList.remove('has-chips');
-        setBusy(true);
-        var typing = showTyping();
-        var started = Date.now();
+    /* Raw call to the endpoint; always resolves with a {messages, chips} object. */
+    function api(payload) {
         payload.token = CFG.token;
-
         return fetch(API, {
             method: 'POST',
             credentials: 'same-origin',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify(payload)
         })
-            .then(function (res) {
-                return res.json().catch(function () { return null; });
-            })
+            .then(function (res) { return res.json().catch(function () { return null; }); })
             .catch(function () { return null; })
             .then(function (data) {
                 if (!data || !Array.isArray(data.messages)) {
                     data = { messages: [{ type: 'text', text: "I couldn't reach the server. Please check your connection and try again." }], chips: [] };
                 }
+                syncCartCount(data);
+                return data;
+            });
+    }
+
+    function syncCartCount(data) {
+        if (typeof data.cart_count !== 'number') return;
+        var nb = document.getElementById('navCartCount');
+        if (nb && nb.textContent !== String(data.cart_count)) {
+            nb.textContent = data.cart_count;
+            nb.classList.remove('tba-bump');
+            void nb.offsetWidth;
+            nb.classList.add('tba-bump');
+        }
+    }
+
+    /* Shows a server reply as new bot messages and stores it in history. */
+    function renderReply(data) {
+        data.messages.forEach(function (m, i) { renderMessage(m, true, i); });
+        renderChips(data.chips);
+        history.push({ who: 'bot', messages: data.messages, chips: data.chips || [] });
+        saveHistory();
+        if (!isOpen()) badge.classList.add('show');
+        scrollDown();
+    }
+
+    function addUserMessage(label) {
+        addUser(label, true);
+        history.push({ who: 'user', text: label });
+    }
+
+    function request(payload, userLabel) {
+        if (busy) return Promise.resolve();
+        if (userLabel) addUserMessage(userLabel);
+        chipsBar.textContent = '';
+        chipsBar.classList.remove('has-chips');
+        setBusy(true);
+        var typing = showTyping();
+        var started = Date.now();
+        return api(payload)
+            .then(function (data) {
                 var wait = Math.max(0, 450 - (Date.now() - started));
                 return new Promise(function (r) { setTimeout(function () { r(data); }, wait); });
             })
             .then(function (data) {
                 typing.remove();
-                data.messages.forEach(function (m, i) { renderMessage(m, true, i); });
-                renderChips(data.chips);
-                history.push({ who: 'bot', messages: data.messages, chips: data.chips || [] });
-                saveHistory();
-                if (typeof data.cart_count === 'number') {
-                    var nb = document.getElementById('navCartCount');
-                    if (nb && nb.textContent !== String(data.cart_count)) {
-                        nb.textContent = data.cart_count;
-                        nb.classList.remove('tba-bump');
-                        void nb.offsetWidth;
-                        nb.classList.add('tba-bump');
-                    }
-                }
-                if (!isOpen()) badge.classList.add('show');
+                renderReply(data);
                 setBusy(false);
-                scrollDown();
             });
     }
 

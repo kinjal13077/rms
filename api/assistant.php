@@ -158,13 +158,15 @@ class Assistant
     private function defaultChips()
     {
         if ($this->user) {
-            return [
+            $inCart = isset($_SESSION['cart']) ? (int) array_sum(array_column($_SESSION['cart'], 'quantity')) : 0;
+            $chips = $inCart ? [self::chip('✅ Checkout (' . $inCart . ')', 'checkout')] : [];
+            return array_merge($chips, [
                 self::chip('🧾 My orders', 'my_orders'),
                 self::chip('📅 My reservations', 'my_reservations'),
                 self::chip('🍽️ Book a table', 'book_form'),
                 self::chip('🔥 Popular dishes', 'popular'),
                 self::chip('🛒 My cart', 'cart'),
-            ];
+            ]);
         }
         return [
             self::chip('🔥 Popular dishes', 'popular'),
@@ -279,6 +281,9 @@ class Assistant
             case 'my_reservations': return $this->myReservations();
             case 'cart':            return $this->cart();
             case 'add_to_cart':     return $this->addToCart((int) ($p['id'] ?? 0));
+            case 'checkout':        return $this->checkout();
+            case 'cart_update':     return $this->cartUpdate((int) ($p['id'] ?? 0), (int) ($p['qty'] ?? 0));
+            case 'place_order':     return $this->placeOrder((string) ($p['payment'] ?? ''), (string) ($p['nonce'] ?? ''));
             case 'message':
             default:
                 $text = isset($input['text']) ? (string) $input['text'] : '';
@@ -312,12 +317,25 @@ class Assistant
             return $this->help();
         }
 
-        // Reservation / order lookups by ID: "reservation #12", "booking id 5", "order 34"
+        if (preg_match('/\b(checkout|check out|place (my |the )?order|confirm (my |the )?order|proceed to (pay|payment|checkout)|pay now|buy now|complete (my )?order)\b/', $q)) {
+            return $this->checkout();
+        }
+
+        // Reservation / order lookups by ID: "reservation #12", "booking id 5", "order #34", "track order 34"
         if (preg_match('/\b(reservation|booking)\s*(?:id|no|number)?\s*[:#]?\s*(\d{1,9})\b/', $q, $m)) {
             return $this->reservation((int) $m[2], null);
         }
-        if (preg_match('/\border\s*(?:id|no|number|status)?\s*[:#]?\s*(\d{1,9})\b/', $q, $m)) {
+        if (preg_match('/\border\s*(?:(?:id|no|number|status)\s*[:#]?\s*|#\s*)(\d{1,9})\b/', $q, $m)
+            || preg_match('/\border\s+(\d{1,9})$/', $q, $m)) {
             return $this->order((int) $m[1], null);
+        }
+
+        // Ordering food in words: "order 2 butter chicken and 1 mango lassi"
+        if (preg_match('/\b(order|buy|add|want|get me|i ll have|give me|send me)\b/', $q)) {
+            $picked = $this->parseFoodOrder($q);
+            if ($picked) {
+                return $this->addManyToCart($picked);
+            }
         }
         if (preg_match('/^#?(\d{1,9})$/', $q, $m)) {
             return $this->reply(
@@ -443,7 +461,7 @@ class Assistant
         if (!$this->user) {
             return $this->reply([
                 self::text("Hi there! 👋 I'm **Tasty Assistant**.\nI can show you dishes with photos and prices, help you book a table, and track orders or reservations by ID."),
-                self::text('What are you craving today?'),
+                self::text('What are you helping today?'),
             ], $this->defaultChips());
         }
 
@@ -796,10 +814,10 @@ class Assistant
             'subtotal' => self::money($subtotal),
             'delivery' => $fee ? self::money($fee) : 'FREE',
             'total' => self::money($subtotal + $fee),
-        ]], [self::chipLink('🛒 Go to cart', 'cart.php'), self::chip('🔥 Add more', 'popular')]);
+        ]], [self::chip('✅ Checkout', 'checkout'), self::chipLink('🛒 Open cart page', 'cart.php'), self::chip('🔥 Add more', 'popular')]);
     }
 
-    private function addToCart($id)
+    private function addToCart($id, $qty = 1)
     {
         if (!$this->user) {
             return $this->reply([$this->loginCard('Please log in to add dishes to your cart.')]);
@@ -813,22 +831,22 @@ class Assistant
         }
         if (isset($_SESSION['cart'][$id])) {
             if ($_SESSION['cart'][$id]['quantity'] >= CART_MAX_QTY) {
-                return $this->reply([self::text('You already have the maximum (' . CART_MAX_QTY . ") of {$item['item_name']} in your cart.")], [self::chipLink('🛒 Go to cart', 'cart.php')]);
+                return $this->reply([self::text('You already have the maximum (' . CART_MAX_QTY . ") of {$item['item_name']} in your cart.")], [self::chip('✅ Checkout', 'checkout')]);
             }
-            $_SESSION['cart'][$id]['quantity'] += 1;
+            $_SESSION['cart'][$id]['quantity'] = min(CART_MAX_QTY, $_SESSION['cart'][$id]['quantity'] + max(1, $qty));
         } else {
             $_SESSION['cart'][$id] = [
                 'item_id' => $item['item_id'],
                 'item_name' => $item['item_name'],
                 'price' => $item['price'],
                 'image' => $item['image'],
-                'quantity' => 1,
+                'quantity' => min(CART_MAX_QTY, max(1, $qty)),
             ];
         }
         $qty = $_SESSION['cart'][$id]['quantity'];
         return $this->reply(
             [self::text("✅ Added **{$item['item_name']}** to your cart (qty {$qty}).")],
-            [self::chip('🛒 View cart', 'cart'), self::chipLink('Checkout →', 'cart.php'), self::chip('🔥 Add more', 'popular')]
+            [self::chip('✅ Checkout', 'checkout'), self::chip('🛒 View cart', 'cart'), self::chip('🔥 Add more', 'popular')]
         );
     }
 
@@ -1217,6 +1235,295 @@ class Assistant
             self::text('Your recent orders. Tap one to track it:'),
             ['type' => 'list', 'kind' => 'order', 'rows' => $list],
         ], [self::chipLink('All orders', 'my_orders.php'), self::chip('🔥 Order again', 'popular')]);
+    }
+
+    /* ------------------------------------------------------------------
+     * Ordering from chat: parse -> checkout review -> confirm -> place
+     * ---------------------------------------------------------------- */
+
+    /** Splits "2 butter chicken and 1 mango lassi" into [item_id => qty]. */
+    private function parseFoodOrder($q)
+    {
+        $picked = [];
+        $parts = preg_split('/\s*(?:,|\band\b|&|\+|\bplus\b)\s*/', $q);
+        foreach ($parts as $part) {
+            $item = $this->findExactItem($part);
+            if (!$item) {
+                continue;
+            }
+            $qty = 1;
+            $rest = str_replace($item['_n'], ' ', $part);
+            if (preg_match('/\b(\d{1,2})\s*(?:x|qty|plates?|pcs|pieces|portions?)?\b/', $rest, $m)) {
+                $qty = (int) $m[1];
+            } elseif (preg_match('/\b(one|two|three|four|five)\b/', $rest, $m)) {
+                $qty = ['one' => 1, 'two' => 2, 'three' => 3, 'four' => 4, 'five' => 5][$m[1]];
+            }
+            $id = (int) $item['item_id'];
+            $picked[$id] = min(CART_MAX_QTY, max(1, ($picked[$id] ?? 0) + $qty));
+        }
+        return $picked;
+    }
+
+    private function addManyToCart($picked)
+    {
+        if (!$this->user) {
+            return $this->reply([self::text('Sounds delicious! 😋'), $this->loginCard('Please log in so I can place the order on your account.')]);
+        }
+        $added = [];
+        $skipped = [];
+        foreach ($picked as $id => $qty) {
+            $item = $this->row("SELECT item_id, item_name, price, image FROM menu_items WHERE item_id = ? AND availability = 'available'", 'i', [$id]);
+            if (!$item) {
+                $skipped[] = $id;
+                continue;
+            }
+            if (!isset($_SESSION['cart'])) {
+                $_SESSION['cart'] = [];
+            }
+            $current = isset($_SESSION['cart'][$id]) ? (int) $_SESSION['cart'][$id]['quantity'] : 0;
+            $_SESSION['cart'][$id] = [
+                'item_id' => $item['item_id'],
+                'item_name' => $item['item_name'],
+                'price' => $item['price'],
+                'image' => $item['image'],
+                'quantity' => min(CART_MAX_QTY, $current + $qty),
+            ];
+            $added[] = $qty . '× ' . $item['item_name'];
+        }
+        $msgs = [];
+        if ($added) {
+            $msgs[] = self::text('✅ Added **' . implode(', ', $added) . "** to your cart. Here's your order summary 👇");
+        }
+        if ($skipped) {
+            $msgs[] = self::text('Some dishes are not available right now, so I skipped them.');
+        }
+        $checkout = $this->checkout();
+        $checkout['messages'] = array_merge($msgs, $checkout['messages']);
+        return $checkout;
+    }
+
+    /**
+     * Re-reads every cart line from the database (fresh price + availability).
+     * Unavailable dishes are dropped from the cart.
+     */
+    private function cartLines()
+    {
+        $cart = $_SESSION['cart'] ?? [];
+        if (!$cart) {
+            return [[], []];
+        }
+        $ids = array_map('intval', array_keys($cart));
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $rows = $this->rows(
+            "SELECT item_id, item_name, price, image, availability FROM menu_items WHERE item_id IN ($marks)",
+            str_repeat('i', count($ids)), $ids
+        );
+        $byId = [];
+        foreach ($rows as $r) {
+            $byId[(int) $r['item_id']] = $r;
+        }
+        $lines = [];
+        $removed = [];
+        foreach ($cart as $id => $c) {
+            $id = (int) $id;
+            $db = $byId[$id] ?? null;
+            if (!$db || $db['availability'] !== 'available') {
+                $removed[] = $c['item_name'];
+                unset($_SESSION['cart'][$id]);
+                continue;
+            }
+            $qty = max(1, min(CART_MAX_QTY, (int) $c['quantity']));
+            $_SESSION['cart'][$id]['price'] = $db['price'];   // keep session in sync with the menu
+            $_SESSION['cart'][$id]['quantity'] = $qty;
+            $lines[] = [
+                'id' => $id,
+                'name' => $db['item_name'],
+                'qty' => $qty,
+                'unit' => (float) $db['price'],
+                'image' => $db['image'],
+            ];
+        }
+        return [$lines, $removed];
+    }
+
+    private static function totals($lines)
+    {
+        $subtotal = 0;
+        foreach ($lines as $l) {
+            $subtotal += $l['unit'] * $l['qty'];
+        }
+        $fee = $subtotal > 0 && $subtotal < 300 ? 40 : 0;
+        return [$subtotal, $fee, $subtotal + $fee];
+    }
+
+    private static function cartSignature($lines)
+    {
+        $parts = [];
+        foreach ($lines as $l) {
+            $parts[] = $l['id'] . 'x' . $l['qty'] . '@' . number_format($l['unit'], 2, '.', '');
+        }
+        sort($parts);
+        return hash('sha256', implode('|', $parts));
+    }
+
+    private static function paymentOptions()
+    {
+        return [
+            ['value' => 'cash', 'label' => 'Cash on Delivery', 'icon' => 'money-bill-wave', 'note' => 'Pay in cash when your food arrives.'],
+            ['value' => 'card', 'label' => 'Card', 'icon' => 'credit-card', 'note' => 'Pay by debit/credit card on our card machine at delivery.'],
+            ['value' => 'online', 'label' => 'UPI / Online', 'icon' => 'mobile-screen-button', 'note' => 'Pay with any UPI app (GPay, PhonePe, Paytm) at delivery.'],
+        ];
+    }
+
+    private function checkout($notice = null)
+    {
+        if (!$this->user) {
+            return $this->reply([$this->loginCard('Log in to place an order. Your cart and delivery address are linked to your account.')], [self::chip('🔥 Popular dishes', 'popular')]);
+        }
+        list($lines, $removed) = $this->cartLines();
+        $msgs = [];
+        if ($notice) {
+            $msgs[] = self::text($notice);
+        }
+        if ($removed) {
+            $msgs[] = self::text('⚠️ Removed unavailable dishes: ' . implode(', ', $removed) . '.');
+        }
+        if (!$lines) {
+            unset($_SESSION['assistant_checkout']);
+            $msgs[] = self::text("Your cart is empty. Tell me what you'd like, e.g. **\"order 2 butter naan\"** 😋");
+            return $this->reply($msgs, [self::chip('🔥 Popular dishes', 'popular'), self::chip('📖 Browse menu', 'categories')]);
+        }
+
+        list($subtotal, $fee, $total) = self::totals($lines);
+        $nonce = bin2hex(random_bytes(12));
+        $_SESSION['assistant_checkout'] = ['nonce' => $nonce, 'sig' => self::cartSignature($lines), 'at' => time()];
+
+        $u = $this->row("SELECT address, phone FROM users WHERE user_id = ?", 'i', [$this->user['id']]);
+
+        $msgs[] = [
+            'type' => 'checkout',
+            'nonce' => $nonce,
+            'items' => array_map(function ($l) {
+                return [
+                    'id' => $l['id'],
+                    'name' => $l['name'],
+                    'qty' => $l['qty'],
+                    'unit' => self::money($l['unit']),
+                    'price' => self::money($l['unit'] * $l['qty']),
+                    'image' => self::image($l['image']),
+                ];
+            }, $lines),
+            'max_qty' => CART_MAX_QTY,
+            'subtotal' => self::money($subtotal),
+            'delivery' => $fee ? self::money($fee) : 'FREE',
+            'delivery_hint' => $fee ? 'Add ' . self::money(300 - $subtotal) . ' more for free delivery' : 'You unlocked free delivery 🎉',
+            'total' => self::money($total),
+            'address' => $u && trim((string) $u['address']) !== '' ? $u['address'] : null,
+            'phone' => $u ? $u['phone'] : null,
+            'payments' => self::paymentOptions(),
+        ];
+        return $this->reply($msgs);
+    }
+
+    private function cartUpdate($id, $qty)
+    {
+        if (!$this->user) {
+            return $this->checkout();
+        }
+        if (isset($_SESSION['cart'][$id])) {
+            if ($qty <= 0) {
+                unset($_SESSION['cart'][$id]);
+            } else {
+                $_SESSION['cart'][$id]['quantity'] = min(CART_MAX_QTY, $qty);
+            }
+        }
+        return $this->checkout();
+    }
+
+    private function placeOrder($payment, $nonce)
+    {
+        if (!$this->user) {
+            return $this->checkout();
+        }
+        $options = array_column(self::paymentOptions(), 'label', 'value');
+        if (!isset($options[$payment])) {
+            return $this->reply([self::text('Please choose a payment method: Cash, Card or UPI.')]);
+        }
+
+        list($lines, $removed) = $this->cartLines();
+        if ($removed) {
+            return $this->checkout('⚠️ ' . implode(', ', $removed) . ' just became unavailable, so I removed it from your order.' . ($lines ? ' Please review:' : ''));
+        }
+        if (!$lines) {
+            return $this->checkout();
+        }
+        $pending = $_SESSION['assistant_checkout'] ?? null;
+        if (!$pending || $nonce === '' || !hash_equals($pending['nonce'], $nonce)
+            || !hash_equals($pending['sig'], self::cartSignature($lines))) {
+            return $this->checkout('🔄 Your cart or prices changed since that summary. Please review the updated order:');
+        }
+
+        list($subtotal, $fee, $total) = self::totals($lines);
+
+        $this->conn->begin_transaction();
+        try {
+            $stmt = $this->conn->prepare("INSERT INTO orders (user_id, total_amount, payment_method) VALUES (?, ?, ?)");
+            $stmt->bind_param('ids', $this->user['id'], $total, $payment);
+            $stmt->execute();
+            $orderId = (int) $this->conn->insert_id;
+            $stmt->close();
+
+            $stmt = $this->conn->prepare("INSERT INTO order_items (order_id, item_id, quantity, price) VALUES (?, ?, ?, ?)");
+            foreach ($lines as $l) {
+                $stmt->bind_param('iiid', $orderId, $l['id'], $l['qty'], $l['unit']);
+                $stmt->execute();
+            }
+            $stmt->close();
+            $this->conn->commit();
+        } catch (Throwable $e) {
+            $this->conn->rollback();
+            error_log('Assistant order failed: ' . $e->getMessage());
+            return $this->reply([self::text('Sorry, I could not place your order. Nothing was charged. Please try again.')], [self::chip('Try again', 'checkout')]);
+        }
+
+        unset($_SESSION['cart'], $_SESSION['assistant_checkout']);
+
+        $o = $this->row("SELECT order_date, order_status, payment_status FROM orders WHERE order_id = ?", 'i', [$orderId]);
+        $u = $this->row("SELECT address FROM users WHERE user_id = ?", 'i', [$this->user['id']]);
+        $count = array_sum(array_column($lines, 'qty'));
+
+        return $this->reply([
+            [
+                'type' => 'receipt',
+                'order' => [
+                    'id' => $orderId,
+                    'date' => date('d M Y, h:i A', strtotime($o['order_date'] ?? 'now')),
+                    'status' => $o['order_status'] ?? 'pending',
+                    'payment_label' => $options[$payment],
+                    'payment_status' => $o['payment_status'] ?? 'unpaid',
+                    'items' => array_map(function ($l) {
+                        return [
+                            'id' => $l['id'],
+                            'name' => $l['name'],
+                            'qty' => $l['qty'],
+                            'price' => self::money($l['unit'] * $l['qty']),
+                            'image' => self::image($l['image']),
+                        ];
+                    }, $lines),
+                    'count' => $count,
+                    'subtotal' => self::money($subtotal),
+                    'delivery' => $fee ? self::money($fee) : 'FREE',
+                    'total' => self::money($total),
+                    'address' => $u && trim((string) $u['address']) !== '' ? $u['address'] : null,
+                    'eta' => '30–40 min',
+                    'link' => 'order_success.php?order_id=' . $orderId,
+                ],
+            ],
+        ], [
+            self::chip('📦 Track order #' . $orderId, 'order', ['id' => $orderId]),
+            self::chip('🧾 My orders', 'my_orders'),
+            self::chip('🔥 Order more', 'popular'),
+        ]);
     }
 }
 
