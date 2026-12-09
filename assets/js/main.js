@@ -92,7 +92,8 @@ document.addEventListener('DOMContentLoaded', function () {
         const toast = document.createElement('div');
         toast.className = 'toast' + (type === 'warn' ? ' toast-warn' : '');
         const icon = type === 'warn' ? 'fa-triangle-exclamation' : 'fa-circle-check';
-        toast.innerHTML = '<i class="fa-solid ' + icon + '"></i><span>' + message + '</span>';
+        toast.innerHTML = '<i class="fa-solid ' + icon + '"></i><span></span>';
+        toast.querySelector('span').textContent = message;
         document.body.appendChild(toast);
         requestAnimationFrame(function () { toast.classList.add('show'); });
         setTimeout(function () {

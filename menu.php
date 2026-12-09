@@ -42,6 +42,7 @@ if (isset($_POST['add_to_cart'])) {
     } elseif ($item) {
         $params['added'] = $item['item_name'];
     }
+    if (($_POST['return'] ?? '') === 'cart') { $redirect = "cart.php"; unset($params['category']); }
     if (!empty($params)) { $redirect .= '?' . http_build_query($params); }
     header("Location: " . $redirect);
     exit();

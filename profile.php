@@ -63,95 +63,100 @@ $reservation_count = $conn->query("SELECT COUNT(*) AS c FROM reservations WHERE 
 $review_count = $conn->query("SELECT COUNT(*) AS c FROM reviews WHERE user_id = $user_id")->fetch_assoc()['c'];
 
 include 'includes/header.php';
+
+$initials = '';
+foreach (preg_split('/\s+/', trim($user['full_name'])) as $w) { if ($w !== '' && strlen($initials) < 2) $initials .= strtoupper($w[0]); }
 ?>
 
-<section class="section">
+<section class="page-hero">
     <div class="container">
-        <h2 class="section-title"><i class="fa-solid fa-user-circle"></i> My Profile</h2>
-        <p class="section-subtitle">Manage your account details and view your activity</p>
+        <div class="crumbs"><a href="index.php">Home</a> <i class="fa-solid fa-chevron-right" style="font-size:.6rem;"></i> My Profile</div>
+        <h1><span class="hero-ic"><i class="fa-solid fa-user"></i></span> My Profile</h1>
+        <p>Manage your account details and keep track of your activity.</p>
+    </div>
+</section>
 
-        <?php foreach ($errors as $e): ?><div class="alert alert-error" style="max-width:700px; margin:0 auto 18px;"><i class="fa-solid fa-circle-exclamation"></i> <?php echo $e; ?></div><?php endforeach; ?>
-        <?php if ($success): ?><div class="alert alert-success" style="max-width:700px; margin:0 auto 18px;"><i class="fa-solid fa-circle-check"></i> <?php echo $success; ?></div><?php endif; ?>
+<section class="page-body">
+    <div class="container">
+        <?php foreach ($errors as $e): ?><div class="alert alert-error form-alert"><i class="fa-solid fa-circle-exclamation"></i> <?php echo htmlspecialchars($e); ?></div><?php endforeach; ?>
+        <?php if ($success): ?><div class="alert alert-success form-alert"><i class="fa-solid fa-circle-check"></i> <?php echo htmlspecialchars($success); ?></div><?php endif; ?>
 
-        <!-- Profile summary + quick actions -->
-        <div class="profile-card reveal">
-            <div class="profile-avatar"><i class="fa-solid fa-user"></i></div>
-            <div class="profile-info">
-                <h3><?php echo htmlspecialchars($user['full_name']); ?></h3>
-                <p><i class="fa-solid fa-envelope"></i> <?php echo htmlspecialchars($user['email']); ?></p>
-                <p><i class="fa-solid fa-phone"></i> <?php echo htmlspecialchars($user['phone']); ?></p>
-                <p><i class="fa-solid fa-calendar"></i> Member since <?php echo date('d M Y', strtotime($user['created_at'])); ?></p>
-            </div>
-            <div class="profile-actions">
-                <a href="my_orders.php" class="btn btn-sm"><i class="fa-solid fa-receipt"></i> My Orders</a>
-                <?php if (isAdmin()): ?>
-                    <a href="admin/dashboard.php" class="btn btn-sm"><i class="fa-solid fa-gauge"></i> Admin Panel</a>
-                <?php endif; ?>
-                <a href="logout.php" class="btn btn-sm btn-danger confirm-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+        <div class="glass-card profile-hero">
+            <div class="profile-cover"></div>
+            <div class="profile-main">
+                <div class="avatar-xl"><?php echo htmlspecialchars($initials ?: 'U'); ?></div>
+                <div class="profile-id">
+                    <h2><?php echo htmlspecialchars($user['full_name']); ?> <span class="role-chip"><?php echo $user['role'] === 'admin' ? 'Admin' : 'Member'; ?></span></h2>
+                    <div class="details">
+                        <span><i class="fa-solid fa-envelope"></i><?php echo htmlspecialchars($user['email']); ?></span>
+                        <span><i class="fa-solid fa-phone"></i><?php echo htmlspecialchars($user['phone']); ?></span>
+                        <span><i class="fa-solid fa-calendar"></i>Member since <?php echo date('M Y', strtotime($user['created_at'])); ?></span>
+                    </div>
+                </div>
+                <div class="profile-cta">
+                    <a href="my_orders.php" class="btn btn-sm pill-btn"><i class="fa-solid fa-receipt"></i> My Orders</a>
+                    <?php if (isAdmin()): ?>
+                        <a href="admin/dashboard.php" class="btn-ghost"><i class="fa-solid fa-gauge"></i> Admin Panel</a>
+                    <?php endif; ?>
+                    <a href="logout.php" class="btn-ghost confirm-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+                </div>
             </div>
         </div>
 
-        <!-- Account stats -->
-        <div class="stat-cards">
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-receipt"></i><h2><?php echo $order_stats['c']; ?></h2><p>Total Orders</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-indian-rupee-sign"></i><h2>₹<?php echo number_format($order_stats['s'], 2); ?></h2><p>Total Spent</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-calendar-check"></i><h2><?php echo $reservation_count; ?></h2><p>Reservations Made</p>
-            </div>
-            <div class="stat-card reveal">
-                <i class="fa-solid fa-star"></i><h2><?php echo $review_count; ?></h2><p>Reviews Given</p>
-            </div>
+        <div class="stat-row">
+            <a href="my_orders.php" class="glass-card stat-tile" style="color:var(--primary);"><div class="ic ic-orange"><i class="fa-solid fa-receipt"></i></div><strong><?php echo (int)$order_stats['c']; ?></strong><span>Total Orders</span></a>
+            <div class="glass-card stat-tile" style="color:var(--success);"><div class="ic ic-green"><i class="fa-solid fa-indian-rupee-sign"></i></div><strong>₹<?php echo number_format($order_stats['s'], 0); ?></strong><span>Total Spent (paid)</span></div>
+            <a href="reservation.php" class="glass-card stat-tile" style="color:#2563eb;"><div class="ic ic-blue"><i class="fa-solid fa-calendar-check"></i></div><strong><?php echo (int)$reservation_count; ?></strong><span>Reservations</span></a>
+            <div class="glass-card stat-tile" style="color:#b7791f;"><div class="ic ic-yellow"><i class="fa-solid fa-star"></i></div><strong><?php echo (int)$review_count; ?></strong><span>Reviews Given</span></div>
         </div>
 
-        <!-- Edit profile + change password -->
-        <div class="profile-grid">
-            <div class="form-wrapper reveal" style="margin:0;">
-                <h2><i class="fa-solid fa-pen"></i> Edit Profile</h2>
+        <div class="settings-grid">
+            <div class="glass-card settings-card">
+                <h3><i class="fa-solid fa-pen ic-orange"></i> Personal Details</h3>
+                <p class="sub">Update your name, phone and delivery address.</p>
                 <form method="POST">
-                    <div class="form-group">
-                        <label>Full Name</label>
-                        <input type="text" name="full_name" value="<?php echo htmlspecialchars($user['full_name']); ?>" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Email</label>
-                        <input type="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
-                    </div>
-                    <div class="form-group">
-                        <label>Phone</label>
-                        <input type="text" name="phone" value="<?php echo htmlspecialchars($user['phone']); ?>" required>
-                    </div>
-                    <div class="form-group">
-                        <label>Address</label>
-                        <textarea name="address" rows="2"><?php echo htmlspecialchars($user['address'] ?? ''); ?></textarea>
-                    </div>
-                    <button type="submit" name="update_profile" class="btn"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                    <div class="field"><label>Full Name</label><div class="ctrl"><i class="fa-solid fa-user"></i><input type="text" name="full_name" value="<?php echo htmlspecialchars($user['full_name']); ?>" required></div></div>
+                    <div class="field"><label>Email</label><div class="ctrl"><i class="fa-solid fa-envelope"></i><input type="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled></div><div class="hint">Email can't be changed.</div></div>
+                    <div class="field"><label>Phone</label><div class="ctrl"><i class="fa-solid fa-phone"></i><input type="tel" name="phone" value="<?php echo htmlspecialchars($user['phone']); ?>" pattern="[0-9]{10}" maxlength="10" title="10-digit phone number" required></div></div>
+                    <div class="field"><label>Delivery Address</label><div class="ctrl top"><i class="fa-solid fa-location-dot"></i><textarea name="address" rows="3"><?php echo htmlspecialchars($user['address'] ?? ''); ?></textarea></div></div>
+                    <button type="submit" name="update_profile" class="btn pill-btn"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
                 </form>
             </div>
 
-            <div class="form-wrapper reveal" style="margin:0;">
-                <h2><i class="fa-solid fa-lock"></i> Change Password</h2>
+            <div class="glass-card settings-card">
+                <h3><i class="fa-solid fa-shield-halved ic-purple"></i> Security</h3>
+                <p class="sub">Choose a strong password you don't use elsewhere.</p>
                 <form method="POST">
-                    <div class="form-group">
-                        <label>Current Password</label>
-                        <input type="password" name="current_password" required>
-                    </div>
-                    <div class="form-group">
-                        <label>New Password</label>
-                        <input type="password" name="new_password" required minlength="6">
-                    </div>
-                    <div class="form-group">
-                        <label>Confirm New Password</label>
-                        <input type="password" name="confirm_password" required minlength="6">
-                    </div>
-                    <button type="submit" name="change_password" class="btn"><i class="fa-solid fa-key"></i> Update Password</button>
+                    <div class="field"><label>Current Password</label><div class="ctrl"><i class="fa-solid fa-lock"></i><input type="password" name="current_password" id="pw_cur" required><button type="button" class="eye" data-t="pw_cur" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <div class="field"><label>New Password</label><div class="ctrl"><i class="fa-solid fa-key"></i><input type="password" name="new_password" id="pw_new" required minlength="6"><button type="button" class="eye" data-t="pw_new" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div>
+                        <div class="strength"><span id="pwBar"></span></div><div class="hint" id="pwHint">At least 6 characters.</div></div>
+                    <div class="field"><label>Confirm New Password</label><div class="ctrl"><i class="fa-solid fa-key"></i><input type="password" name="confirm_password" id="pw_conf" required minlength="6"><button type="button" class="eye" data-t="pw_conf" aria-label="Show password"><i class="fa-solid fa-eye"></i></button></div></div>
+                    <button type="submit" name="change_password" class="btn pill-btn"><i class="fa-solid fa-key"></i> Update Password</button>
                 </form>
             </div>
         </div>
     </div>
 </section>
+
+<script>
+document.querySelectorAll('.field .eye').forEach(function (b) {
+    b.addEventListener('click', function () {
+        var i = document.getElementById(b.dataset.t), show = i.type === 'password';
+        i.type = show ? 'text' : 'password';
+        b.querySelector('i').className = 'fa-solid ' + (show ? 'fa-eye-slash' : 'fa-eye');
+    });
+});
+(function () {
+    var pw = document.getElementById('pw_new'), bar = document.getElementById('pwBar'), hint = document.getElementById('pwHint');
+    pw.addEventListener('input', function () {
+        var v = pw.value, s = 0;
+        if (v.length >= 6) s++; if (v.length >= 10) s++;
+        if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++; if (/\d/.test(v)) s++; if (/[^A-Za-z0-9]/.test(v)) s++;
+        var lv = [['0%', '#e5e1dc', 'At least 6 characters.'], ['25%', '#d9342b', 'Weak'], ['50%', '#e8a317', 'Fair'], ['75%', '#3b82f6', 'Good'], ['100%', '#1f9d55', 'Strong']][Math.min(s, 4)];
+        if (!v) lv = ['0%', '#e5e1dc', 'At least 6 characters.'];
+        bar.style.width = lv[0]; bar.style.background = lv[1]; hint.textContent = lv[2];
+    });
+})();
+</script>
 
 <?php include 'includes/footer.php'; ?>

@@ -23,20 +23,57 @@ foreach ($cart as $item) {
 }
 $delivery_fee = $total > 0 && $total < 300 ? 40 : 0;
 $grand_total = $total + $delivery_fee;
+
+// Popular dishes for the empty-cart state (most ordered first)
+$popular = [];
+if (empty($cart)) {
+    $pop = $conn->query("SELECT mi.item_id, mi.item_name, mi.price, mi.image, COALESCE(SUM(oi.quantity),0) AS sold
+                         FROM menu_items mi LEFT JOIN order_items oi ON oi.item_id = mi.item_id
+                         WHERE mi.availability = 'available'
+                         GROUP BY mi.item_id ORDER BY sold DESC, mi.item_id ASC LIMIT 4");
+    if ($pop) $popular = $pop->fetch_all(MYSQLI_ASSOC);
+}
 ?>
 
-<section class="section">
+<section class="page-hero">
     <div class="container">
-        <h2 class="section-title"><i class="fa-solid fa-cart-shopping"></i> Your Cart</h2>
-        <p class="section-subtitle"><?php echo $total_qty; ?> item(s) in your cart</p>
+        <div class="crumbs"><a href="index.php">Home</a> <i class="fa-solid fa-chevron-right" style="font-size:.6rem;"></i> <a href="menu.php">Menu</a> <i class="fa-solid fa-chevron-right" style="font-size:.6rem;"></i> Cart</div>
+        <h1><span class="hero-ic"><i class="fa-solid fa-cart-shopping"></i></span> Your Cart</h1>
+        <p><?php echo $total_qty > 0 ? $total_qty . ' item' . ($total_qty === 1 ? '' : 's') . ' ready for checkout.' : 'Nothing here yet. Let\'s fix that!'; ?></p>
+    </div>
+</section>
 
+<section class="page-body cart-page">
+    <div class="container">
         <?php if (empty($cart)): ?>
-            <div class="empty-state reveal">
-                <i class="fa-solid fa-cart-shopping"></i>
+            <div class="glass-card empty-modern">
+                <div class="empty-art"><i class="fa-solid fa-basket-shopping"></i></div>
                 <h3>Your cart is empty</h3>
-                <p>Looks like you haven't added anything yet. Explore our menu and find something tasty!</p>
-                <a href="menu.php" class="btn"><i class="fa-solid fa-bowl-food"></i> Browse Menu</a>
+                <p>Looks like you haven't added anything yet. Pick a favourite below or explore the full menu.</p>
+                <a href="menu.php" class="btn pill-btn"><i class="fa-solid fa-utensils"></i> Browse Full Menu</a>
             </div>
+
+            <?php if (!empty($popular)): ?>
+            <div class="picks-title"><h3><i class="fa-solid fa-fire" style="color:var(--primary);"></i> Popular right now</h3><a href="menu.php" class="btn-ghost">View all <i class="fa-solid fa-arrow-right"></i></a></div>
+            <div class="picks-grid">
+                <?php foreach ($popular as $p): ?>
+                    <div class="glass-card pick">
+                        <div class="ph"><img loading="lazy" decoding="async" src="<?php echo htmlspecialchars(itemImageUrl($p['image'])); ?>" alt="<?php echo htmlspecialchars($p['item_name']); ?>" onerror="this.onerror=null;this.src='assets/img/placeholder.svg'"></div>
+                        <div class="pb">
+                            <strong><?php echo htmlspecialchars($p['item_name']); ?></strong>
+                            <div class="row">
+                                <span class="price">₹<?php echo number_format($p['price'], 0); ?></span>
+                                <form method="POST" action="menu.php">
+                                    <input type="hidden" name="item_id" value="<?php echo (int)$p['item_id']; ?>">
+                                    <input type="hidden" name="return" value="cart">
+                                    <button type="submit" name="add_to_cart" class="add-mini" aria-label="Add <?php echo htmlspecialchars($p['item_name']); ?> to cart"><i class="fa-solid fa-plus"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
         <?php else: ?>
             <div class="cart-layout">
                 <div class="cart-items-col">
@@ -69,6 +106,7 @@ $grand_total = $total + $delivery_fee;
                         <span>Delivery Fee</span>
                         <span id="summaryDelivery"><?php echo $delivery_fee > 0 ? '₹' . number_format($delivery_fee, 2) : 'FREE'; ?></span>
                     </div>
+                    <div class="free-bar"><span id="freeBar" style="width:<?php echo min(100, round($total / 300 * 100)); ?>%;"></span></div>
                     <p class="summary-hint" id="summaryHint" style="<?php echo $delivery_fee > 0 ? '' : 'color:var(--success);'; ?>">
                         <?php if ($delivery_fee > 0): ?>
                             <i class="fa-solid fa-circle-info"></i> Add ₹<span id="freeDeliveryRemaining"><?php echo number_format(300 - $total, 2); ?></span> more for free delivery
@@ -91,6 +129,9 @@ $grand_total = $total + $delivery_fee;
 
 <?php if (isset($_GET['removed'])): ?>
     <div data-toast="Item removed from cart."></div>
+<?php endif; ?>
+<?php if (isset($_GET['added'])): ?>
+    <div data-toast="<?php echo htmlspecialchars($_GET['added']); ?> added to cart."></div>
 <?php endif; ?>
 
 <script>
@@ -116,6 +157,9 @@ function recalcCartTotals() {
     document.getElementById('summarySubtotal').textContent = subtotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     document.getElementById('summaryDelivery').textContent = deliveryFee > 0 ? '₹' + deliveryFee.toFixed(2) : 'FREE';
     document.getElementById('summaryTotal').textContent = grandTotal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const freeBar = document.getElementById('freeBar');
+    if (freeBar) freeBar.style.width = Math.min(100, Math.round(subtotal / 300 * 100)) + '%';
 
     const hint = document.getElementById('summaryHint');
     if (deliveryFee > 0) {
