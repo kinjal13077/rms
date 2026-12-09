@@ -17,6 +17,7 @@ function navActive($file, $current) { return $current === $file ? 'active' : '';
 <link rel="icon" type="image/svg+xml" href="<?php echo $base; ?>assets/img/favicon.svg">
 <link rel="stylesheet" href="<?php echo $base; ?>assets/css/style.css<?php echo asset_v('assets/css/style.css'); ?>">
 <link rel="stylesheet" href="<?php echo $base; ?>assets/css/theme.css<?php echo asset_v('assets/css/theme.css'); ?>">
+<link rel="stylesheet" href="<?php echo $base; ?>assets/css/assistant.css<?php echo asset_v('assets/css/assistant.css'); ?>">
 <script src="<?php echo $base; ?>assets/js/logout-modal.js<?php echo asset_v('assets/js/logout-modal.js'); ?>" defer></script>
 <script src="<?php echo $base; ?>assets/js/favicon-animate.js<?php echo asset_v('assets/js/favicon-animate.js'); ?>" defer></script>
 </head>

@@ -51,6 +51,18 @@
   </div>
 </footer>
 <?php endif; ?>
+<?php
+$assist_name = isLoggedIn() ? trim($_SESSION['full_name'] ?? '') : '';
+$assist_cfg = [
+    'token' => assistantToken(),
+    'base' => isset($base) ? $base : '',
+    'loggedIn' => isLoggedIn(),
+    'userId' => isLoggedIn() ? (int) $_SESSION['user_id'] : 0,
+    'firstName' => $assist_name !== '' ? explode(' ', $assist_name)[0] : '',
+];
+?>
+<script>window.TB_ASSIST = <?php echo json_encode($assist_cfg, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE); ?>;</script>
+<script src="<?php echo isset($base) ? $base : ''; ?>assets/js/assistant.js<?php echo asset_v('assets/js/assistant.js'); ?>" defer></script>
 <script src="<?php echo isset($base) ? $base : ''; ?>assets/js/main.js<?php echo asset_v('assets/js/main.js'); ?>"></script>
 </body>
 </html>

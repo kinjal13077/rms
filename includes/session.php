@@ -14,6 +14,14 @@ function asset_v($path) {
     return is_file($file) ? '?v=' . filemtime($file) : '';
 }
 
+/** Per-session token the chat assistant sends back with every request (CSRF protection). */
+function assistantToken() {
+    if (empty($_SESSION['assistant_token'])) {
+        $_SESSION['assistant_token'] = bin2hex(random_bytes(16));
+    }
+    return $_SESSION['assistant_token'];
+}
+
 function isLoggedIn() {
     return isset($_SESSION['user_id']);
 }
