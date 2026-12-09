@@ -2,8 +2,12 @@
 require_once 'includes/db_connect.php';
 require_once 'includes/session.php';
 
+if (isLoggedIn()) {
+    header("Location: index.php");
+    exit();
+}
+
 $errors = [];
-$success = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $full_name = trim($_POST['full_name']);
@@ -59,7 +63,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt2 = $conn->prepare("INSERT INTO users (full_name, email, phone, password, address, role) VALUES (?, ?, ?, ?, ?, 'customer')");
             $stmt2->bind_param("sssss", $full_name, $email, $phone, $hashed_password, $address);
             if ($stmt2->execute()) {
-                $success = "Registration successful! You can now login.";
+                $stmt2->close();
+                $stmt->close();
+                $_SESSION['flash_success'] = "Registration successful! Please login with your new account.";
+                $_SESSION['flash_email'] = $email;
+                header("Location: login.php");
+                exit();
             } else {
                 $errors[] = "Something went wrong. Please try again.";
             }
@@ -93,10 +102,6 @@ include 'includes/header.php';
         <?php foreach ($errors as $error): ?>
             <div class="alert alert-error"><i class="fa-solid fa-circle-exclamation"></i> <?php echo htmlspecialchars($error); ?></div>
         <?php endforeach; ?>
-
-        <?php if ($success): ?>
-            <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?php echo $success; ?> <a href="login.php">Login here</a></div>
-        <?php endif; ?>
 
         <form method="POST" action="register.php" autocomplete="off">
             <div class="form-group">

@@ -3,6 +3,9 @@ require_once 'includes/db_connect.php';
 require_once 'includes/session.php';
 
 $errors = [];
+$success = $_SESSION['flash_success'] ?? '';
+$prefill_email = $_SESSION['flash_email'] ?? '';
+unset($_SESSION['flash_success'], $_SESSION['flash_email']);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email = trim($_POST['email']);
@@ -63,6 +66,10 @@ include 'includes/header.php';
         <h2>Login to Your Account</h2>
         <p class="auth-subtitle">Enter your details to continue.</p>
 
+        <?php if ($success): ?>
+            <div class="alert alert-success"><i class="fa-solid fa-circle-check"></i> <?php echo htmlspecialchars($success); ?></div>
+        <?php endif; ?>
+
         <?php foreach ($errors as $error): ?>
             <div class="alert alert-error"><i class="fa-solid fa-circle-exclamation"></i> <?php echo htmlspecialchars($error); ?></div>
         <?php endforeach; ?>
@@ -72,7 +79,7 @@ include 'includes/header.php';
                 <label>Email Address</label>
                 <div class="input-wrap">
                     <i class="fa-solid fa-envelope field-icon"></i>
-                    <input type="email" name="email" placeholder="you@example.com" required value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>">
+                    <input type="email" name="email" placeholder="you@example.com" required value="<?php echo htmlspecialchars($_POST['email'] ?? $prefill_email); ?>">
                 </div>
             </div>
             <div class="form-group">

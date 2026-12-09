@@ -87,7 +87,7 @@ include 'includes/header.php';
                 <?php if (isAdmin()): ?>
                     <a href="admin/dashboard.php" class="btn btn-sm"><i class="fa-solid fa-gauge"></i> Admin Panel</a>
                 <?php endif; ?>
-                <a href="logout.php" class="btn btn-sm btn-danger"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+                <a href="logout.php" class="btn btn-sm btn-danger confirm-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
             </div>
         </div>
 

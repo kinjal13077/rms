@@ -39,6 +39,6 @@ $current = basename($_SERVER['PHP_SELF']);
     <a href="users.php" class="<?php echo $current === 'users.php' ? 'active' : ''; ?>"><i class="fa-solid fa-users"></i> Users</a>
     <a href="reviews.php" class="<?php echo $current === 'reviews.php' ? 'active' : ''; ?>"><i class="fa-solid fa-star"></i> Reviews</a>
     <a href="../index.php"><i class="fa-solid fa-arrow-up-right-from-square"></i> View Site</a>
-    <a href="../logout.php"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
+    <a href="../logout.php" class="confirm-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
   </aside>
   <main class="main-content">
