@@ -1,0 +1,166 @@
+/* ================= Admin panel: modals, image picker, flash, confirm ================= */
+
+html.admin-modal-open{ overflow:hidden; }
+
+/* Modal: fade + lift in, keyed off .show (no inline display styles) */
+.modal-overlay{
+  -webkit-backdrop-filter:blur(6px);
+  backdrop-filter:blur(6px);
+}
+.modal-box{ max-width:640px; padding:30px 30px 26px; border-radius:20px; }
+.modal-box h3{ font-size:1.3rem; padding-right:40px; }
+.modal-close{
+  width:36px; height:36px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:50%;
+  background:rgba(27,27,35,.05);
+  color:#6b6b76;
+  font-size:1rem;
+  top:14px; right:14px;
+  transition:background .25s ease, color .25s ease, transform .25s ease;
+}
+.modal-close:hover{ background:rgba(217,52,43,.1); color:var(--danger); transform:rotate(90deg); }
+
+.modal-errors .alert{ margin-bottom:12px; }
+.modal-errors .alert:last-child{ margin-bottom:16px; }
+
+.form-row-2{ display:grid; grid-template-columns:1fr 1fr; gap:0 16px; }
+.admin-modal-form .form-group{ margin-bottom:14px; }
+
+.modal-actions{ display:flex; gap:10px; margin-top:6px; flex-wrap:wrap; }
+.modal-actions .btn{ justify-content:center; min-width:140px; }
+.btn-cancel{ background:#ecebe8; color:var(--dark); box-shadow:none; }
+.btn-cancel:hover{ background:#dfddd9; color:var(--dark); }
+.btn.is-loading{ opacity:.8; pointer-events:none; }
+.btn.is-loading i{ animation:adminSpin .7s linear infinite; }
+.btn.is-loading i::before{ content:"\f110"; }
+@keyframes adminSpin{ to{ transform:rotate(360deg); } }
+
+/* ---------- Image picker ---------- */
+.img-picker{
+  display:grid;
+  grid-template-columns:150px 1fr;
+  gap:16px;
+  align-items:stretch;
+  padding:14px;
+  margin-bottom:16px;
+  border:1.5px dashed #e3dfdb;
+  border-radius:16px;
+  background:#fbfaf8;
+  transition:border-color .25s ease, background .25s ease;
+}
+.img-picker.is-drag{ border-color:var(--primary); background:#fff4ef; }
+.img-picker.has-new{ border-style:solid; border-color:rgba(232,73,29,.45); }
+.img-picker-frame{
+  position:relative;
+  align-self:start;
+  width:100%;
+  aspect-ratio:1/1;
+  border-radius:12px;
+  overflow:hidden;
+  background:#f0eeeb;
+  box-shadow:0 6px 16px rgba(27,27,35,.1);
+}
+.img-picker-preview{ width:100%; height:100%; object-fit:cover; display:block; animation:pageFade .3s ease; }
+.img-picker-badge{
+  position:absolute;
+  left:8px; bottom:8px;
+  max-width:calc(100% - 16px);
+  padding:3px 9px;
+  border-radius:20px;
+  background:rgba(27,27,35,.72);
+  color:#fff;
+  font-size:.7rem;
+  font-weight:600;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.img-picker-badge.is-new{ background:var(--primary); }
+.img-picker-body{ display:flex; flex-direction:column; justify-content:center; gap:8px; min-width:0; }
+.img-picker-drop{
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  padding:14px 10px;
+  border-radius:12px;
+  background:#fff;
+  border:1px solid var(--border);
+  text-align:center;
+  cursor:pointer;
+  transition:border-color .25s ease, box-shadow .25s ease, transform .25s ease;
+}
+.img-picker-drop:hover{ border-color:var(--primary); box-shadow:0 6px 16px rgba(232,73,29,.12); transform:translateY(-1px); }
+.img-picker-drop input[type=file]{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  opacity:0;
+  cursor:pointer;
+}
+.img-picker-drop i{ font-size:1.4rem; color:var(--primary); margin-bottom:2px; }
+.img-picker-drop strong{
+  font-size:.9rem;
+  max-width:100%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.img-picker-drop span{ font-size:.75rem; color:var(--muted); }
+.img-picker-drop:focus-within{ outline:3px solid rgba(232,73,29,.3); outline-offset:2px; }
+.img-picker-note{ font-size:.78rem; color:var(--muted); line-height:1.45; }
+.img-picker-note.is-error{ color:var(--danger); font-weight:600; }
+.img-picker-reset{
+  align-self:flex-start;
+  border:none;
+  background:none;
+  color:var(--primary);
+  font:600 .8rem/1 'Poppins', sans-serif;
+  cursor:pointer;
+  padding:2px 0;
+}
+.img-picker-reset:hover{ text-decoration:underline; }
+.img-picker-reset[hidden]{ display:none; }
+
+/* ---------- Tables ---------- */
+.admin-thumb{ width:50px; height:50px; object-fit:cover; border-radius:8px; display:block; background:#f0eeeb; }
+.admin-actions{ white-space:nowrap; }
+.admin-actions > *{ vertical-align:middle; }
+.inline-form{ display:inline; margin:0; }
+.admin-actions .btn + .inline-form,
+.admin-actions .inline-form + .btn{ margin-left:6px; }
+
+/* ---------- Flash messages ---------- */
+.admin-flash{ position:relative; padding-right:44px; box-shadow:0 8px 20px rgba(27,27,35,.06); transition:opacity .3s ease, transform .3s ease; }
+.admin-flash.is-hiding{ opacity:0; transform:translateY(-8px); }
+.admin-flash-x{
+  position:absolute;
+  right:10px; top:50%;
+  transform:translateY(-50%);
+  width:28px; height:28px;
+  border:none;
+  border-radius:50%;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
+  opacity:.7;
+}
+.admin-flash-x:hover{ opacity:1; background:rgba(0,0,0,.06); }
+
+/* ---------- Delete confirmation (reuses the logout modal look) ---------- */
+.admin-confirm .admin-confirm-icon{ background:linear-gradient(135deg, #ff6b61, #d9342b); box-shadow:0 14px 30px rgba(217,52,43,.35); }
+.admin-confirm .lo-ring{ border-color:#d9342b; }
+.admin-confirm .lo-confirm{ background:linear-gradient(135deg, #ef5b51, #d9342b); }
+.admin-confirm .admin-confirm-text{ word-break:break-word; }
+
+@media (max-width:600px){
+  .modal-overlay{ padding:10px; }
+  .modal-box{ padding:24px 18px 20px; }
+  .form-row-2{ grid-template-columns:1fr; }
+  .img-picker{ grid-template-columns:96px 1fr; gap:12px; padding:10px; }
+  .modal-actions .btn{ flex:1; }
+}

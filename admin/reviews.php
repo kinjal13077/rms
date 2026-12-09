@@ -1,16 +1,23 @@
 <?php
-$page_title = "Reviews";
-include 'admin_header.php';
+require_once __DIR__ . '/admin_init.php';
 
-if (isset($_GET['delete'])) {
-    $id = (int) $_GET['delete'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_review'])) {
+    if (!admin_csrf_valid()) {
+        admin_flash('error', 'Your session expired. Please try again.');
+        admin_redirect('reviews.php');
+    }
+    $id = (int) $_POST['delete_review'];
     $stmt = $conn->prepare("DELETE FROM reviews WHERE review_id = ?");
     $stmt->bind_param("i", $id);
     $stmt->execute();
+    $deleted = $stmt->affected_rows > 0;
     $stmt->close();
-    header("Location: reviews.php");
-    exit();
+    admin_flash($deleted ? 'success' : 'error', $deleted ? 'Review deleted.' : 'That review was already deleted.');
+    admin_redirect('reviews.php');
 }
+
+$page_title = "Reviews";
+include 'admin_header.php';
 
 $rating_filter = isset($_GET['rating']) ? (int) $_GET['rating'] : 0;
 $where = $rating_filter > 0 ? " WHERE rv.rating = ?" : "";
@@ -19,10 +26,10 @@ if ($rating_filter > 0) {
     $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM reviews rv" . $where);
     $stmt->bind_param("i", $rating_filter);
     $stmt->execute();
-    $total_rows = $stmt->get_result()->fetch_assoc()['c'];
+    $total_rows = (int) $stmt->get_result()->fetch_assoc()['c'];
     $stmt->close();
 } else {
-    $total_rows = $conn->query("SELECT COUNT(*) AS c FROM reviews")->fetch_assoc()['c'];
+    $total_rows = (int) $conn->query("SELECT COUNT(*) AS c FROM reviews")->fetch_assoc()['c'];
 }
 list($page, $perPage, $offset, $totalPages) = paginate($total_rows);
 
@@ -93,7 +100,13 @@ while ($d = $dist->fetch_assoc()) { $distribution[(int)$d['rating']] = (int)$d['
             <td style="max-width:320px;"><?php echo htmlspecialchars($r['comment']); ?></td>
             <td>#<?php echo $r['order_id']; ?></td>
             <td><?php echo date('d M Y', strtotime($r['created_at'])); ?></td>
-            <td><a href="reviews.php?delete=<?php echo $r['review_id']; ?>" class="btn btn-sm btn-danger confirm-delete"><i class="fa-solid fa-trash"></i> Delete</a></td>
+            <td>
+                <form method="POST" class="inline-form">
+                    <?php echo admin_csrf_field(); ?>
+                    <input type="hidden" name="delete_review" value="<?php echo $r['review_id']; ?>">
+                    <button type="submit" class="btn btn-sm btn-danger confirm-delete" data-confirm="Delete this <?php echo (int) $r['rating']; ?>-star review by <?php echo htmlspecialchars($r['full_name']); ?>?"><i class="fa-solid fa-trash"></i> Delete</button>
+                </form>
+            </td>
         </tr>
         <?php endwhile; ?>
     </table>

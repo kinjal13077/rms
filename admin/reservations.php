@@ -1,8 +1,6 @@
 <?php
 ob_start();
-require_once '../includes/db_connect.php';
-require_once '../includes/session.php';
-requireAdmin();
+require_once __DIR__ . '/admin_init.php';
 
 $valid_reservation_statuses = ['pending','confirmed','cancelled'];
 
@@ -11,7 +9,7 @@ if (isset($_POST['update_reservation'])) {
     $status = in_array($_POST['status'] ?? '', $valid_reservation_statuses, true) ? $_POST['status'] : null;
 
     $ok = false;
-    if ($id > 0 && $status) {
+    if (admin_csrf_valid() && $id > 0 && $status) {
         $stmt = $conn->prepare("UPDATE reservations SET status=? WHERE reservation_id=?");
         $stmt->bind_param("si", $status, $id);
         $ok = $stmt->execute();
@@ -30,6 +28,7 @@ if (isset($_POST['update_reservation'])) {
     }
 
     ob_end_clean();
+    admin_flash($ok ? 'success' : 'error', $ok ? 'Status updated.' : 'The status could not be updated. Please try again.');
     $redirect = isset($_GET['status']) ? "reservations.php?status=" . urlencode($_GET['status']) : "reservations.php";
     $redirect .= (strpos($redirect, '?') !== false ? '&' : '?') . "updated=" . $id;
     header("Location: " . $redirect);
@@ -47,10 +46,10 @@ if ($status_filter !== '') {
     $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM reservations r" . $where);
     $stmt->bind_param("s", $status_filter);
     $stmt->execute();
-    $total_rows = $stmt->get_result()->fetch_assoc()['c'];
+    $total_rows = (int) $stmt->get_result()->fetch_assoc()['c'];
     $stmt->close();
 } else {
-    $total_rows = $conn->query("SELECT COUNT(*) AS c FROM reservations")->fetch_assoc()['c'];
+    $total_rows = (int) $conn->query("SELECT COUNT(*) AS c FROM reservations")->fetch_assoc()['c'];
 }
 list($page, $perPage, $offset, $totalPages) = paginate($total_rows);
 
@@ -107,6 +106,7 @@ $res_count = $total_rows;
             <td><span class="status-pill status-<?php echo $r['status']; ?>" data-status-pill><?php echo ucfirst($r['status']); ?></span></td>
             <td>
                 <form method="POST" class="status-update-form" data-reservation-id="<?php echo $r['reservation_id']; ?>">
+                    <?php echo admin_csrf_field(); ?>
                     <input type="hidden" name="reservation_id" value="<?php echo $r['reservation_id']; ?>">
                     <input type="hidden" name="status" value="<?php echo $r['status']; ?>" data-field-input="status">
                     <div class="status-btn-group" data-field="status">

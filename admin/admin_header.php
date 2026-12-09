@@ -1,7 +1,5 @@
 <?php
-require_once '../includes/db_connect.php';
-require_once '../includes/session.php';
-requireAdmin();
+require_once __DIR__ . '/admin_init.php';
 $base = '../';
 $current = basename($_SERVER['PHP_SELF']);
 ?>
@@ -17,7 +15,9 @@ $current = basename($_SERVER['PHP_SELF']);
 <link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg">
 <link rel="stylesheet" href="../assets/css/style.css<?php echo asset_v('assets/css/style.css'); ?>">
 <link rel="stylesheet" href="../assets/css/theme.css<?php echo asset_v('assets/css/theme.css'); ?>">
+<link rel="stylesheet" href="../assets/css/admin.css<?php echo asset_v('assets/css/admin.css'); ?>">
 <script src="../assets/js/logout-modal.js<?php echo asset_v('assets/js/logout-modal.js'); ?>" defer></script>
+<script src="../assets/js/admin.js<?php echo asset_v('assets/js/admin.js'); ?>" defer></script>
 <script src="../assets/js/favicon-animate.js<?php echo asset_v('assets/js/favicon-animate.js'); ?>" defer></script>
 </head>
 <body>
@@ -44,3 +44,10 @@ $current = basename($_SERVER['PHP_SELF']);
     <a href="../logout.php" class="confirm-logout"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
   </aside>
   <main class="main-content">
+<?php $admin_flash = admin_take_flash(); if ($admin_flash): ?>
+    <div class="alert alert-<?php echo $admin_flash['type']; ?> admin-flash" role="status">
+        <i class="fa-solid <?php echo $admin_flash['type'] === 'success' ? 'fa-circle-check' : 'fa-circle-exclamation'; ?>"></i>
+        <span><?php echo htmlspecialchars($admin_flash['message']); ?></span>
+        <button type="button" class="admin-flash-x" aria-label="Dismiss"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+<?php endif; ?>

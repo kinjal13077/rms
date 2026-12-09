@@ -1,8 +1,6 @@
 <?php
 ob_start();
-require_once '../includes/db_connect.php';
-require_once '../includes/session.php';
-requireAdmin();
+require_once __DIR__ . '/admin_init.php';
 
 $valid_order_statuses = ['pending','preparing','ready','delivered','cancelled'];
 $valid_payment_statuses = ['unpaid','paid'];
@@ -13,7 +11,7 @@ if (isset($_POST['update_status'])) {
     $payment_status = in_array($_POST['payment_status'] ?? '', $valid_payment_statuses, true) ? $_POST['payment_status'] : null;
 
     $ok = false;
-    if ($order_id > 0 && $order_status && $payment_status) {
+    if (admin_csrf_valid() && $order_id > 0 && $order_status && $payment_status) {
         $stmt = $conn->prepare("UPDATE orders SET order_status=?, payment_status=? WHERE order_id=?");
         $stmt->bind_param("ssi", $order_status, $payment_status, $order_id);
         $ok = $stmt->execute();
@@ -33,6 +31,7 @@ if (isset($_POST['update_status'])) {
     }
 
     ob_end_clean();
+    admin_flash($ok ? 'success' : 'error', $ok ? 'Status updated.' : 'The status could not be updated. Please try again.');
     $redirect = isset($_GET['status']) ? "orders.php?status=" . urlencode($_GET['status']) : "orders.php";
     $redirect .= (strpos($redirect, '?') !== false ? '&' : '?') . "updated=" . $order_id;
     header("Location: " . $redirect);
@@ -50,10 +49,10 @@ if ($status_filter !== '') {
     $stmt = $conn->prepare("SELECT COUNT(*) AS c FROM orders o" . $where);
     $stmt->bind_param("s", $status_filter);
     $stmt->execute();
-    $total_rows = $stmt->get_result()->fetch_assoc()['c'];
+    $total_rows = (int) $stmt->get_result()->fetch_assoc()['c'];
     $stmt->close();
 } else {
-    $total_rows = $conn->query("SELECT COUNT(*) AS c FROM orders")->fetch_assoc()['c'];
+    $total_rows = (int) $conn->query("SELECT COUNT(*) AS c FROM orders")->fetch_assoc()['c'];
 }
 list($page, $perPage, $offset, $totalPages) = paginate($total_rows);
 
@@ -106,6 +105,7 @@ $order_count = $total_rows;
             </td>
             <td>
                 <form method="POST" class="status-update-form" data-order-id="<?php echo $o['order_id']; ?>">
+                    <?php echo admin_csrf_field(); ?>
                     <input type="hidden" name="order_id" value="<?php echo $o['order_id']; ?>">
                     <input type="hidden" name="order_status" value="<?php echo $o['order_status']; ?>" data-field-input="order_status">
                     <input type="hidden" name="payment_status" value="<?php echo $o['payment_status']; ?>" data-field-input="payment_status">
