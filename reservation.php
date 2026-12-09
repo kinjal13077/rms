@@ -112,10 +112,10 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
 
         <form method="POST" id="resvForm" class="resv-layout">
             <div class="glass-card resv-form">
-                <div class="resv-step">
-                    <h4><span class="n">1</span> Choose a date <button type="button" class="pick-date-btn" id="pickDateBtn"><i class="fa-regular fa-calendar"></i> Other date</button></h4>
+                <div class="resv-step date-step">
+                    <h4><span class="n">1</span> Choose a date <button type="button" class="pick-date-btn" id="pickDateBtn" aria-haspopup="dialog" aria-controls="tbCal"><i class="fa-regular fa-calendar"></i> Other date</button></h4>
                     <div class="date-strip">
-                        <?php for ($i = 0; $i < 14; $i++):
+                        <?php for ($i = 0; $i < 7; $i++):
                             $ts = strtotime("+$i day"); $val = date('Y-m-d', $ts); ?>
                             <label class="choice">
                                 <input type="radio" name="reservation_date" value="<?php echo $val; ?>" <?php echo $val === $sel_date ? 'checked' : ''; ?> required>
@@ -126,20 +126,44 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
                                 </span>
                             </label>
                         <?php endfor; ?>
-                        <?php $custom_sel = $sel_date > date('Y-m-d', strtotime('+13 day')); ?>
+                        <?php $custom_sel = $sel_date > date('Y-m-d', strtotime('+6 day')); ?>
                         <label class="choice custom-date">
                             <input type="radio" name="reservation_date" id="customDateRadio" value="<?php echo $custom_sel ? htmlspecialchars($sel_date) : ''; ?>" <?php echo $custom_sel ? 'checked' : ''; ?>>
                             <span class="date-chip" id="customDateChip">
                                 <?php if ($custom_sel): $cts = strtotime($sel_date); ?>
                                     <span class="d"><?php echo date('D', $cts); ?></span><span class="n"><?php echo date('d', $cts); ?></span><span class="m"><?php echo date('M', $cts); ?></span>
                                 <?php else: ?>
-                                    <span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">Pick date</span>
+                                    <span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">dates</span>
                                 <?php endif; ?>
                             </span>
                         </label>
-                        <input type="date" id="customDateInput" class="sr-date" min="<?php echo date('Y-m-d'); ?>" max="<?php echo date('Y-m-d', strtotime("+$days_ahead day")); ?>" value="<?php echo $custom_sel ? htmlspecialchars($sel_date) : ''; ?>" aria-label="Pick any date" tabindex="-1">
                     </div>
-                    <div class="date-hint">Book up to <?php echo $days_ahead; ?> days ahead. Tap <b>Pick date</b> for later dates.</div>
+                    <div class="date-hint"><i class="fa-solid fa-circle-info"></i> Bookings open up to <?php echo $days_ahead; ?> days ahead.</div>
+
+                    <!-- Themed calendar -->
+                    <div class="tb-cal-backdrop" id="calBackdrop" hidden></div>
+                    <div class="tb-cal" id="tbCal" role="dialog" aria-modal="true" aria-labelledby="calTitle" hidden
+                         data-min="<?php echo date('Y-m-d'); ?>" data-max="<?php echo date('Y-m-d', strtotime("+$days_ahead day")); ?>">
+                        <div class="tb-cal-head">
+                            <div class="tb-cal-brand">
+                                <span class="tb-cal-logo"><i class="fa-solid fa-utensils"></i></span>
+                                <div><strong>Tasty Bites</strong><small>Reserve your table</small></div>
+                            </div>
+                            <button type="button" class="tb-cal-x" id="calClose" aria-label="Close calendar"><i class="fa-solid fa-xmark"></i></button>
+                        </div>
+                        <div class="tb-cal-nav">
+                            <button type="button" id="calPrev" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+                            <span id="calTitle">Month</span>
+                            <button type="button" id="calNext" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
+                        <div class="tb-cal-week"><span>Su</span><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span></div>
+                        <div class="tb-cal-grid" id="calGrid" role="grid"></div>
+                        <div class="tb-cal-foot">
+                            <span><i class="dot-today"></i> Today</span>
+                            <span><i class="dot-sel"></i> Selected</span>
+                            <button type="button" id="calToday">Today</button>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="resv-step">
@@ -264,28 +288,84 @@ $sel_table = $errors ? (int) ($_POST['table_id'] ?? 0) : 0;
         document.getElementById('sTable').textContent = tb ? 'Table ' + tb.dataset.num : 'Choose a table';
     }
 
-    // Custom date: open the calendar, then show the picked date in the chip
-    var cRadio = document.getElementById('customDateRadio'), cInput = document.getElementById('customDateInput'), cChip = document.getElementById('customDateChip');
-    function openPicker(e) {
-        if (e) e.preventDefault();
-        if (typeof cInput.showPicker === 'function') { try { cInput.showPicker(); return; } catch (err) {} }
-        cInput.focus(); cInput.click();
+    // ----- Themed calendar -----
+    var cal = document.getElementById('tbCal'), backdrop = document.getElementById('calBackdrop');
+    var grid = document.getElementById('calGrid'), title = document.getElementById('calTitle');
+    var cRadio = document.getElementById('customDateRadio'), cChip = document.getElementById('customDateChip');
+    var MIN = cal.dataset.min, MAX = cal.dataset.max, view;
+    var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+    function parse(v) { var p = v.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+
+    function render() {
+        var y = view.getFullYear(), m = view.getMonth();
+        title.textContent = MONTHS[m] + ' ' + y;
+        var minD = parse(MIN), maxD = parse(MAX);
+        document.getElementById('calPrev').disabled = (y < minD.getFullYear() || (y === minD.getFullYear() && m <= minD.getMonth()));
+        document.getElementById('calNext').disabled = (y > maxD.getFullYear() || (y === maxD.getFullYear() && m >= maxD.getMonth()));
+        var sel = checked('reservation_date'), selV = sel ? sel.value : '';
+        var start = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), html = '';
+        for (var i = 0; i < start; i++) html += '<span class="tb-day blank"></span>';
+        for (var d = 1; d <= days; d++) {
+            var v = ymd(new Date(y, m, d)), off = v < MIN || v > MAX;
+            var cls = 'tb-day' + (v === MIN ? ' today' : '') + (v === selV ? ' sel' : '') + (off ? ' off' : '');
+            html += '<button type="button" class="' + cls + '" data-v="' + v + '"' + (off ? ' disabled' : '') + ' aria-label="' + parse(v).toDateString() + '">' + d + '</button>';
+        }
+        grid.innerHTML = html;
     }
-    cChip.addEventListener('click', openPicker);
-    document.getElementById('pickDateBtn').addEventListener('click', openPicker);
-    cInput.addEventListener('change', function () {
-        var v = cInput.value;
-        if (!v || v < cInput.min || v > cInput.max) return;
+    function openCal(e) {
+        if (e) e.preventDefault();
+        var sel = checked('reservation_date');
+        view = parse(sel && sel.value ? sel.value : MIN); view.setDate(1);
+        render();
+        // Phones: show as a bottom sheet at the top level of the page (above the chat widget)
+        var home = document.querySelector('.date-step');
+        if (window.innerWidth <= 600) { document.body.appendChild(backdrop); document.body.appendChild(cal); }
+        else if (cal.parentNode !== home) { home.appendChild(backdrop); home.appendChild(cal); }
+        cal.hidden = false; backdrop.hidden = false;
+        requestAnimationFrame(function () { cal.classList.add('open'); backdrop.classList.add('open'); });
+        var focus = grid.querySelector('.sel:not(:disabled)') || grid.querySelector('.tb-day:not(.off):not(.blank)');
+        if (focus) focus.focus({ preventScroll: true });
+    }
+    function closeCal() {
+        cal.classList.remove('open'); backdrop.classList.remove('open');
+        setTimeout(function () { cal.hidden = true; backdrop.hidden = true; }, 180);
+    }
+    function pick(v) {
         var same = form.querySelector('input[name="reservation_date"][value="' + v + '"]:not(#customDateRadio)');
         if (same) { same.checked = true; cRadio.value = ''; resetChip(); }
         else {
-            var d = new Date(v + 'T00:00');
+            var d = parse(v);
             cRadio.value = v; cRadio.checked = true;
             cChip.innerHTML = '<span class="d">' + d.toLocaleDateString('en-IN', { weekday: 'short' }) + '</span><span class="n">' + String(d.getDate()).padStart(2, '0') + '</span><span class="m">' + d.toLocaleDateString('en-IN', { month: 'short' }) + '</span>';
         }
-        refreshAll();
+        refreshAll(); closeCal();
+    }
+    function resetChip() { cChip.innerHTML = '<span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">dates</span>'; }
+
+    document.getElementById('pickDateBtn').addEventListener('click', openCal);
+    cChip.addEventListener('click', openCal);
+    document.getElementById('calClose').addEventListener('click', closeCal);
+    backdrop.addEventListener('click', closeCal);
+    document.getElementById('calPrev').addEventListener('click', function () { view.setMonth(view.getMonth() - 1); render(); });
+    document.getElementById('calNext').addEventListener('click', function () { view.setMonth(view.getMonth() + 1); render(); });
+    document.getElementById('calToday').addEventListener('click', function () { pick(MIN); });
+    grid.addEventListener('click', function (e) { var b = e.target.closest('.tb-day'); if (b && !b.disabled && b.dataset.v) pick(b.dataset.v); });
+    grid.addEventListener('keydown', function (e) {
+        var b = e.target.closest('.tb-day'); if (!b || !b.dataset.v) return;
+        var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        var d = parse(b.dataset.v); d.setDate(d.getDate() + step); var v = ymd(d);
+        if (v < MIN || v > MAX) return;
+        if (d.getMonth() !== view.getMonth()) { view = new Date(d.getFullYear(), d.getMonth(), 1); render(); }
+        var t = grid.querySelector('[data-v="' + v + '"]'); if (t) t.focus();
     });
-    function resetChip() { cChip.innerHTML = '<span class="d">More</span><span class="n"><i class="fa-regular fa-calendar-plus"></i></span><span class="m">Pick date</span>'; }
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !cal.hidden) closeCal(); });
+    document.addEventListener('click', function (e) {
+        if (cal.hidden || window.innerWidth <= 600) return;
+        if (!cal.contains(e.target) && !e.target.closest('#pickDateBtn') && !e.target.closest('#customDateChip')) closeCal();
+    });
 
     function refreshAll() { refreshSlots(); refreshTables(); refreshSummary(); }
 
